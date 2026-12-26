@@ -1,0 +1,35 @@
+# Personal AI Agent — Development Roadmap
+
+## Project Mission
+
+Develop an accessible, modular personal AI assistant that enables individuals to coordinate multiple AI models and specialized agents through a unified interface.
+
+The project aims to make advanced AI orchestration more accessible to individuals, students, developers, and small businesses without requiring enterprise-level infrastructure or spending.
+
+## Current Development
+
+My private prototype and experimentation currently cover:
+
+- Specialized AI agents for research, coding, productivity, and personal organization.
+- Integration of cloud-based and locally hosted language models.
+- Model routing based on task complexity, availability, and usage limits.
+- Centralized resource and provider usage monitoring.
+- Persistent project tracking and task management.
+- Human approval safeguards for sensitive operations.
+- Automation of repetitive computer-based workflows.
+
+## Public Release Roadmap
+
+- [ ] Separate reusable components from private configurations and personal data.
+- [ ] Publish installation and configuration documentation.
+- [ ] Implement a configurable multi-provider routing system.
+- [ ] Develop reusable specialist agent templates.
+- [ ] Improve task delegation and execution logging.
+- [ ] Add automated tests for routing, permissions, and task cancellation.
+- [ ] Create an accessible desktop management interface.
+- [ ] Publish an initial public release.
+- [ ] Establish contribution guidelines and community feedback channels.
+
+## Long-Term Vision
+
+Create a transparent, extensible, privacy-conscious alternative to fragmented AI assistant workflows, allowing users to choose their preferred models, control their data, and customize their own AI workforce.
