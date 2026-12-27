@@ -306,7 +306,8 @@ def build_provider(name: str, cfg: dict) -> Provider:
     if t == "ollama":
         return OllamaProvider(name, cfg.get("base_url", "http://127.0.0.1:11434"), cfg.get("num_ctx", 8192))
     if t == "command":
-        return CommandProvider(name, cfg["command"], cfg.get("stdin", False), cfg.get("strip_regex"), cfg.get("cwd"))
+        return CommandProvider(name, cfg["command"], cfg.get("stdin", False), cfg.get("strip_regex"), cfg.get("cwd"),
+                               cfg.get("keep_env", ()))
     if t == "mock":
         return MockProvider(name)
     raise ValueError(f"provider {name}: unknown type {t!r}")
