@@ -15,10 +15,16 @@ from pathlib import Path
 from typing import Callable, Iterable, Optional
 
 
+def _hidden() -> dict:
+    from .providers import hidden_popen_kwargs
+    return hidden_popen_kwargs()
+
+
 def _running_processes() -> set:
     try:
         if sys.platform.startswith("win"):
-            out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True, timeout=10).stdout
+            out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True, timeout=10,
+                                 **_hidden()).stdout
             return {line.split('","')[0].strip('"').lower() for line in out.splitlines() if line}
         out = subprocess.run(["ps", "-A", "-o", "comm="], capture_output=True, text=True, timeout=10).stdout
         return {Path(p).name.lower() for p in out.splitlines() if p}

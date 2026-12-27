@@ -20,6 +20,8 @@ from .resources import ResourceGuard
 from .usage import STALE_AFTER_S, UsageStore
 
 EXHAUSTED = 0.03
+HARD_MARGIN = 0.15
+TIE_EPS = 0.005
 NEUTRAL_HEADROOM = 0.6
 
 
@@ -52,6 +54,8 @@ class Router:
             left_frac = clamp((a.resets_at - now) / (a.window_hours * 3600.0), 0.02, 1.0)
             pace = a.remaining / left_frac      # >=1 means we will not run out before reset
             h = clamp(min(1.0, pace))
+        if a.resets_at and a.resets_at <= now:      # window already rolled over: the reading is obsolete
+            return NEUTRAL_HEADROOM, "unknown"
         stale = (now - a.checked_at) > STALE_AFTER_S
         if stale:
             h = 0.5 * h + 0.5 * NEUTRAL_HEADROOM
@@ -61,7 +65,7 @@ class Router:
         st = self.usage.stats(m.id, kind)
         n, ok = st["n"], st["ok"]
         prior, k = 0.9, 3.0                      # optimistic prior, weak
-        return (ok + prior * k) / (n + k), n
+        return (ok + prior * k) / (n + k), n, k / (n + k)   # last value = how much is still prior
 
     def floor(self, t: TaskProfile) -> float:
         return 0.30 + 0.55 * t.complexity * (0.4 + 0.6 * t.importance)
@@ -93,20 +97,25 @@ class Router:
             if require_quality_above is not None and m.quality(t.kind) <= require_quality_above:
                 rejected.append((m.id, "not stronger than failed model")); continue
             h, state = self._headroom(m, now)
-            if state in ("fresh", "stale", "unknown") and not (m.local or m.billing == "free"):
+            if state == "fresh" and not (m.local or m.billing == "free"):     # only trust fresh readings to veto
                 a = self.usage.get_allowance(m.provider)
                 if a is not None and a.remaining <= EXHAUSTED and t.importance < 0.9:
                     rejected.append((m.id, "allowance exhausted")); continue
             pool.append((m, h, state))
 
         floor = self.floor(t)
+        # Hard gate only for clearly underpowered models (>= HARD_MARGIN below the floor), and only when a
+        # capable model exists. Near-misses are kept and take a soft penalty so tiny estimate noise cannot flip eligibility.
         strong = [p for p in pool if p[0].quality(t.kind) >= floor]
-        if strong and len(strong) < len(pool):
-            for m, _, _ in pool:
-                if m.quality(t.kind) < floor:
-                    rejected.append((m.id, f"underpowered for task (quality {m.quality(t.kind):.2f} < {floor:.2f})"))
-            pool = strong
-        elif not strong and pool:
+        if strong:
+            keep = []
+            for p in pool:
+                if p[0].quality(t.kind) >= floor - HARD_MARGIN:
+                    keep.append(p)
+                else:
+                    rejected.append((p[0].id, f"underpowered for task (quality {p[0].quality(t.kind):.2f} < {floor:.2f})"))
+            pool = keep
+        elif pool:
             notes.append(f"no model meets quality floor {floor:.2f}; ranking best available")
 
         wq = 0.45 + 0.30 * t.complexity * t.importance
@@ -116,9 +125,12 @@ class Router:
         ranked = []
         for m, h, state in pool:
             q = m.quality(t.kind)
-            rel, n = self._reliability(m, t.kind)
-            score = wq * q + ws * m.speed + wa * h + wr * rel - wc * m.resource
+            rel, n, prior_w = self._reliability(m, t.kind)
+            rel_adj = rel - 0.10 * t.importance * prior_w          # untested models get no free benefit on important work
+            shortfall = max(0.0, floor - q)
+            score = wq * q + ws * m.speed + wa * h + wr * rel_adj - wc * m.resource - 1.0 * shortfall
             ranked.append(Candidate(m, score, {"quality": q, "speed": m.speed, "headroom": h, "allowance": state,
                                                "reliability": rel, "history_n": n, "resource": m.resource}))
-        ranked.sort(key=lambda c: (-c.score, c.model.id))
+        # near-ties: prefer the model with less history (spreads load, builds evidence), then id for determinism
+        ranked.sort(key=lambda c: (-round(c.score / TIE_EPS), c.parts["history_n"], c.model.id))
         return Decision(t, ranked, rejected, notes)

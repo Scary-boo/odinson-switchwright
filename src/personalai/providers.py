@@ -33,6 +33,7 @@ class Request:
     temperature: float = 0.2
     timeout: float = 120.0
     meta: dict = field(default_factory=dict)
+    cancel: object = None          # optional CancelToken
 
 
 @dataclass
@@ -43,6 +44,46 @@ class Response:
     tokens_out: int = 0
     latency: float = 0.0
     meta: dict = field(default_factory=dict)
+
+
+class _Cancelled(Exception):
+    pass
+
+
+def hidden_popen_kwargs() -> dict:
+    """Run children without a console window and without stealing focus (Windows); no-op elsewhere."""
+    if os.name != "nt":
+        return {}
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    si.wShowWindow = 0                                    # SW_HIDE
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000) | 0x00004000   # + BELOW_NORMAL_PRIORITY_CLASS
+    return {"startupinfo": si, "creationflags": flags}
+
+
+def _kill(proc):
+    try:
+        proc.kill()
+        proc.communicate(timeout=5)
+    except Exception:
+        pass
+
+
+def _communicate(proc, stdin_text, timeout, cancel):
+    """communicate() with a deadline that also honours a CancelToken (polled every 0.25 s)."""
+    deadline = time.time() + timeout
+    first = True
+    while True:
+        if cancel is not None and cancel.cancelled:
+            raise _Cancelled()
+        left = deadline - time.time()
+        if left <= 0:
+            raise subprocess.TimeoutExpired(proc.args, timeout)
+        try:
+            out, err = proc.communicate(stdin_text if first else None, timeout=min(0.25, left))
+            return out, err
+        except subprocess.TimeoutExpired:
+            first = False
 
 
 class Provider:
@@ -170,17 +211,23 @@ class CommandProvider(Provider):
                 for a in self.command]
         t0 = time.time()
         try:
-            p = subprocess.run(argv, input=full if self.stdin else None, capture_output=True, text=True,
-                               timeout=req.timeout, encoding="utf-8", errors="replace", cwd=self.cwd)
-        except subprocess.TimeoutExpired:
-            raise ProviderError("transient", "command timed out")
+            proc = subprocess.Popen(argv, stdin=subprocess.PIPE if self.stdin else subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                    encoding="utf-8", errors="replace", cwd=self.cwd, **hidden_popen_kwargs())
         except OSError as e:
             raise ProviderError("unavailable", str(e))
-        if p.returncode != 0:
-            err = (p.stderr or p.stdout or "")[-300:]
-            raise ProviderError("rate_limit" if self.RATE_RE.search(err) else "transient",
-                                f"exit {p.returncode}: {err}")
-        out = p.stdout
+        try:
+            out, err = _communicate(proc, full if self.stdin else None, req.timeout, req.cancel)
+        except subprocess.TimeoutExpired:
+            _kill(proc)
+            raise ProviderError("transient", "command timed out")
+        except _Cancelled:
+            _kill(proc)
+            raise ProviderError("cancelled", "cancelled by caller")
+        if proc.returncode != 0:
+            tail = (err or out or "")[-300:]
+            raise ProviderError("rate_limit" if self.RATE_RE.search(tail) else "transient",
+                                f"exit {proc.returncode}: {tail}")
         meta = {}
         if self.strip:
             m = self.strip.search(out)
