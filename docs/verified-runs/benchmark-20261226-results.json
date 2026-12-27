@@ -1,0 +1,140 @@
+{
+ "summary": {
+  "sonnet": {
+   "passed": 5,
+   "of": 5,
+   "mean_latency_s": 18.06,
+   "local_resource_weight": 0.0,
+   "billing": "subscription"
+  },
+  "gpt-6.2-sol": {
+   "passed": 5,
+   "of": 5,
+   "mean_latency_s": 14.23,
+   "local_resource_weight": 0.0,
+   "billing": "subscription"
+  }
+ },
+ "rows": [
+  {
+   "task": "exact-format",
+   "kind": "routine",
+   "model": "sonnet",
+   "rep": 0,
+   "call_ok": true,
+   "pass": true,
+   "latency_s": 32.26,
+   "tokens_in": null,
+   "tokens_out": null,
+   "error": ""
+  },
+  {
+   "task": "exact-format",
+   "kind": "routine",
+   "model": "gpt-6.2-sol",
+   "rep": 0,
+   "call_ok": true,
+   "pass": true,
+   "latency_s": 29.41,
+   "tokens_in": null,
+   "tokens_out": null,
+   "error": ""
+  },
+  {
+   "task": "arith-reasoning",
+   "kind": "general",
+   "model": "sonnet",
+   "rep": 0,
+   "call_ok": true,
+   "pass": true,
+   "latency_s": 25.11,
+   "tokens_in": null,
+   "tokens_out": null,
+   "error": ""
+  },
+  {
+   "task": "arith-reasoning",
+   "kind": "general",
+   "model": "gpt-6.2-sol",
+   "rep": 0,
+   "call_ok": true,
+   "pass": true,
+   "latency_s": 15.85,
+   "tokens_in": null,
+   "tokens_out": null,
+   "error": ""
+  },
+  {
+   "task": "code-palindrome",
+   "kind": "coding",
+   "model": "sonnet",
+   "rep": 0,
+   "call_ok": true,
+   "pass": true,
+   "latency_s": 13.45,
+   "tokens_in": null,
+   "tokens_out": null,
+   "error": ""
+  },
+  {
+   "task": "code-palindrome",
+   "kind": "coding",
+   "model": "gpt-6.2-sol",
+   "rep": 0,
+   "call_ok": true,
+   "pass": true,
+   "latency_s": 8.81,
+   "tokens_in": null,
+   "tokens_out": null,
+   "error": ""
+  },
+  {
+   "task": "security-review",
+   "kind": "security",
+   "model": "sonnet",
+   "rep": 0,
+   "call_ok": true,
+   "pass": true,
+   "latency_s": 10.06,
+   "tokens_in": null,
+   "tokens_out": null,
+   "error": ""
+  },
+  {
+   "task": "security-review",
+   "kind": "security",
+   "model": "gpt-6.2-sol",
+   "rep": 0,
+   "call_ok": true,
+   "pass": true,
+   "latency_s": 8.85,
+   "tokens_in": null,
+   "tokens_out": null,
+   "error": ""
+  },
+  {
+   "task": "structured-json",
+   "kind": "summarize",
+   "model": "sonnet",
+   "rep": 0,
+   "call_ok": true,
+   "pass": true,
+   "latency_s": 9.42,
+   "tokens_in": null,
+   "tokens_out": null,
+   "error": ""
+  },
+  {
+   "task": "structured-json",
+   "kind": "summarize",
+   "model": "gpt-6.2-sol",
+   "rep": 0,
+   "call_ok": true,
+   "pass": true,
+   "latency_s": 8.25,
+   "tokens_in": null,
+   "tokens_out": null,
+   "error": ""
+  }
+ ]
+}

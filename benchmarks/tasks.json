@@ -1,0 +1,59 @@
+[
+ {
+  "id": "exact-format",
+  "kind": "routine",
+  "complexity": 0.1,
+  "prompt": "Reply with exactly these three lowercase words separated by single spaces and nothing else: alpha beta gamma",
+  "check": {
+   "type": "exact",
+   "value": "alpha beta gamma"
+  }
+ },
+ {
+  "id": "arith-reasoning",
+  "kind": "general",
+  "complexity": 0.4,
+  "prompt": "A train leaves at 09:15 and travels 210 km at 84 km/h, then waits 20 minutes, then travels 60 km at 90 km/h. At what time (HH:MM, 24h) does it arrive? Reply with only the time.",
+  "check": {
+   "type": "regex",
+   "value": "^\\W*12:45\\W*$"
+  }
+ },
+ {
+  "id": "code-palindrome",
+  "kind": "coding",
+  "complexity": 0.5,
+  "prompt": "Write a Python function is_palindrome(s) that ignores case and all non-alphanumeric characters. Reply with only the code, no explanation.",
+  "check": {
+   "type": "python",
+   "tests": "assert is_palindrome('A man, a plan, a canal: Panama')\nassert not is_palindrome('hello')\nassert is_palindrome('')\nassert is_palindrome('No lemon, no melon!')\nassert not is_palindrome('ab')"
+  }
+ },
+ {
+  "id": "security-review",
+  "kind": "security",
+  "complexity": 0.6,
+  "prompt": "Review this code in at most 60 words. Name the vulnerability class and the fix.\n\ndef get_user(db, name):\n    return db.execute(\"SELECT * FROM users WHERE name = '%s'\" % name).fetchall()",
+  "check": {
+   "type": "all_regex",
+   "values": [
+    "(?i)sql.?injection",
+    "(?i)parameter|placeholder|prepared"
+   ]
+  }
+ },
+ {
+  "id": "structured-json",
+  "kind": "summarize",
+  "complexity": 0.3,
+  "prompt": "Return only valid JSON with keys \"city\" (string), \"population_millions\" (number) and \"landlocked\" (boolean) for Paris.",
+  "check": {
+   "type": "json_keys",
+   "keys": [
+    "city",
+    "population_millions",
+    "landlocked"
+   ]
+  }
+ }
+]
