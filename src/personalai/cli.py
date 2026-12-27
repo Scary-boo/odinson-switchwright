@@ -1,0 +1,69 @@
+"""Command line: route (dry run), run, collaborate, report."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from .approvals import console_ask
+from .classify import classify
+from .config import build_system, load_config
+from .events import EventLog
+
+
+def _load(args):
+    cfg = load_config(args.config)
+    return build_system(cfg, base_dir=args.base_dir, ask=console_ask)
+
+
+def cmd_route(args):
+    s = _load(args)
+    t = classify(args.task, kind=args.kind, complexity=args.complexity, importance=args.importance)
+    print(json.dumps(s.router.decide(t).explain(), indent=2))
+
+
+def cmd_run(args):
+    s = _load(args)
+    t = classify(args.task, kind=args.kind, complexity=args.complexity, importance=args.importance)
+    r = s.executor.call(t, args.task, label="cli")
+    print(json.dumps({"ok": r.ok, "model": r.model_id, "served": r.served_model, "attempts": r.attempts,
+                      "text": r.text, "error": r.error}, indent=2))
+    return 0 if r.ok else 1
+
+
+def cmd_collab(args):
+    s = _load(args)
+    r = s.orchestrator.collaborate(args.goal, args.author, args.reviewer, args.coordinator, kind=args.kind)
+    print(json.dumps({"ok": r.ok, "verdict": r.review_verdict, "models": r.models_used(), "families": r.families_used(),
+                      "steps": [{"step": x.step, "agent": x.agent, "model": x.model, "family": x.family} for x in r.steps],
+                      "final": r.final}, indent=2))
+    return 0 if r.ok else 1
+
+
+def cmd_report(args):
+    s = _load(args)
+    print(json.dumps({"usage": s.usage.summary(),
+                      "events": len(EventLog.read(s.events.path))}, indent=2))
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="personalai")
+    ap.add_argument("--config", default="personalai.json")
+    ap.add_argument("--base-dir", default=".")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, fn in (("route", cmd_route), ("run", cmd_run)):
+        p = sub.add_parser(name)
+        p.add_argument("task")
+        p.add_argument("--kind"); p.add_argument("--complexity", type=float); p.add_argument("--importance", type=float)
+        p.set_defaults(fn=fn)
+    p = sub.add_parser("collab")
+    p.add_argument("goal"); p.add_argument("--author", required=True); p.add_argument("--reviewer", required=True)
+    p.add_argument("--coordinator"); p.add_argument("--kind", default="general")
+    p.set_defaults(fn=cmd_collab)
+    p = sub.add_parser("report"); p.set_defaults(fn=cmd_report)
+    args = ap.parse_args(argv)
+    return args.fn(args) or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

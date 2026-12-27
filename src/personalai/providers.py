@@ -1,0 +1,225 @@
+"""Provider adapters. Only the standard library is required.
+
+Providers: openai_compat (OpenAI, OpenRouter, vLLM, LM Studio, llama.cpp server, ...),
+anthropic, ollama, command (wrap any CLI), and mock (deterministic, for tests/demos).
+Errors are normalised to ProviderError.kind so the executor can decide what to do:
+  rate_limit | transient | unavailable | auth | bad_request
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from typing import Callable, Optional
+
+
+class ProviderError(Exception):
+    def __init__(self, kind: str, message: str = "", retry_after: Optional[float] = None):
+        super().__init__(f"{kind}: {message}")
+        self.kind, self.message, self.retry_after = kind, message, retry_after
+
+
+@dataclass
+class Request:
+    model: str
+    prompt: str
+    system: str = ""
+    max_tokens: int = 1500
+    temperature: float = 0.2
+    timeout: float = 120.0
+    meta: dict = field(default_factory=dict)
+
+
+@dataclass
+class Response:
+    text: str
+    served_model: str = ""
+    tokens_in: int = 0
+    tokens_out: int = 0
+    latency: float = 0.0
+    meta: dict = field(default_factory=dict)
+
+
+class Provider:
+    name = "provider"
+
+    def complete(self, req: Request) -> Response:   # pragma: no cover - interface
+        raise NotImplementedError
+
+
+def _http_json(url: str, body: dict, headers: dict, timeout: float) -> dict:
+    data = json.dumps(body).encode("utf-8")
+    r = urllib.request.Request(url, data, {"Content-Type": "application/json", **headers})
+    try:
+        with urllib.request.urlopen(r, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = ""
+        try:
+            detail = e.read().decode("utf-8", "replace")[:300]
+        except Exception:
+            pass
+        ra = e.headers.get("Retry-After") if e.headers else None
+        try:
+            ra = float(ra) if ra else None
+        except ValueError:
+            ra = None
+        if e.code == 429:
+            raise ProviderError("rate_limit", detail, ra)
+        if e.code in (401, 403):
+            raise ProviderError("auth", f"HTTP {e.code}")
+        if e.code in (400, 404, 413, 422):
+            raise ProviderError("bad_request", f"HTTP {e.code} {detail}")
+        raise ProviderError("transient", f"HTTP {e.code}")
+    except urllib.error.URLError as e:
+        raise ProviderError("unavailable", str(e.reason))
+    except (TimeoutError, OSError) as e:
+        raise ProviderError("transient", str(e))
+    except ValueError as e:
+        raise ProviderError("transient", f"bad JSON: {e}")
+
+
+def _key(env_name: Optional[str]) -> str:
+    if not env_name:
+        return ""
+    v = os.environ.get(env_name, "")
+    if not v:
+        raise ProviderError("auth", f"environment variable {env_name} is not set")
+    return v
+
+
+class OpenAICompatProvider(Provider):
+    def __init__(self, name, base_url="https://api.openai.com/v1", api_key_env=None, headers=None):
+        self.name, self.base_url, self.api_key_env, self.headers = name, base_url.rstrip("/"), api_key_env, headers or {}
+
+    def complete(self, req: Request) -> Response:
+        h = dict(self.headers)
+        k = _key(self.api_key_env)
+        if k:
+            h["Authorization"] = "Bearer " + k
+        msgs = ([{"role": "system", "content": req.system}] if req.system else []) + [{"role": "user", "content": req.prompt}]
+        t0 = time.time()
+        d = _http_json(self.base_url + "/chat/completions",
+                       {"model": req.model, "messages": msgs, "max_tokens": req.max_tokens,
+                        "temperature": req.temperature}, h, req.timeout)
+        try:
+            text = d["choices"][0]["message"]["content"] or ""
+        except (KeyError, IndexError, TypeError):
+            raise ProviderError("transient", "unexpected response shape")
+        u = d.get("usage", {})
+        return Response(text, d.get("model", req.model), u.get("prompt_tokens", 0), u.get("completion_tokens", 0),
+                        time.time() - t0)
+
+
+class AnthropicProvider(Provider):
+    def __init__(self, name, base_url="https://api.anthropic.com", api_key_env="ANTHROPIC_API_KEY"):
+        self.name, self.base_url, self.api_key_env = name, base_url.rstrip("/"), api_key_env
+
+    def complete(self, req: Request) -> Response:
+        h = {"x-api-key": _key(self.api_key_env), "anthropic-version": "2023-06-01"}
+        body = {"model": req.model, "max_tokens": req.max_tokens, "temperature": req.temperature,
+                "messages": [{"role": "user", "content": req.prompt}]}
+        if req.system:
+            body["system"] = req.system
+        t0 = time.time()
+        d = _http_json(self.base_url + "/v1/messages", body, h, req.timeout)
+        try:
+            text = "".join(b.get("text", "") for b in d["content"] if b.get("type") == "text")
+        except (KeyError, TypeError):
+            raise ProviderError("transient", "unexpected response shape")
+        u = d.get("usage", {})
+        return Response(text, d.get("model", req.model), u.get("input_tokens", 0), u.get("output_tokens", 0),
+                        time.time() - t0)
+
+
+class OllamaProvider(Provider):
+    def __init__(self, name, base_url="http://127.0.0.1:11434", num_ctx=8192):
+        self.name, self.base_url, self.num_ctx = name, base_url.rstrip("/"), num_ctx
+
+    def complete(self, req: Request) -> Response:
+        body = {"model": req.model, "prompt": req.prompt, "system": req.system, "stream": False,
+                "options": {"temperature": req.temperature, "num_ctx": self.num_ctx, "num_predict": req.max_tokens}}
+        t0 = time.time()
+        d = _http_json(self.base_url + "/api/generate", body, {}, req.timeout)
+        return Response((d.get("response") or "").strip(), d.get("model", req.model),
+                        d.get("prompt_eval_count", 0), d.get("eval_count", 0), time.time() - t0)
+
+
+class CommandProvider(Provider):
+    """Wrap any CLI that prints the completion on stdout.
+
+    `command` is an argv list; the tokens {prompt}, {system}, {model} are substituted
+    per argument (no shell is used). Set stdin=True to pipe the prompt instead.
+    `strip_regex` removes trailing noise (e.g. a session-id footer) from stdout.
+    """
+
+    RATE_RE = re.compile(r"rate.?limit|429|usage limit|quota", re.I)
+
+    def __init__(self, name, command, stdin=False, strip_regex=None, cwd=None):
+        self.name, self.command, self.stdin, self.cwd = name, list(command), stdin, cwd
+        self.strip = re.compile(strip_regex, re.S) if strip_regex else None
+
+    def complete(self, req: Request) -> Response:
+        full = (req.system + "\n\n" + req.prompt).strip() if req.system and "{system}" not in " ".join(self.command) else req.prompt
+        argv = [a.replace("{prompt}", full).replace("{system}", req.system).replace("{model}", req.model)
+                for a in self.command]
+        t0 = time.time()
+        try:
+            p = subprocess.run(argv, input=full if self.stdin else None, capture_output=True, text=True,
+                               timeout=req.timeout, encoding="utf-8", errors="replace", cwd=self.cwd)
+        except subprocess.TimeoutExpired:
+            raise ProviderError("transient", "command timed out")
+        except OSError as e:
+            raise ProviderError("unavailable", str(e))
+        if p.returncode != 0:
+            err = (p.stderr or p.stdout or "")[-300:]
+            raise ProviderError("rate_limit" if self.RATE_RE.search(err) else "transient",
+                                f"exit {p.returncode}: {err}")
+        out = p.stdout
+        meta = {}
+        if self.strip:
+            m = self.strip.search(out)
+            if m:
+                meta["stripped"] = m.group(0).strip()[:200]
+            out = self.strip.sub("", out)
+        return Response(out.strip(), req.model, 0, 0, time.time() - t0, meta)
+
+
+class MockProvider(Provider):
+    """Deterministic provider for tests and offline demos. Output is clearly synthetic."""
+
+    def __init__(self, name, handler: Optional[Callable[[Request], str]] = None, failures=None, delay=0.0):
+        self.name, self.handler, self.delay = name, handler, delay
+        self.failures = list(failures or [])   # list of ProviderError, popped per call
+        self.calls = []
+
+    def complete(self, req: Request) -> Response:
+        self.calls.append(req)
+        if self.delay:
+            time.sleep(self.delay)
+        if self.failures:
+            raise self.failures.pop(0)
+        text = self.handler(req) if self.handler else f"[mock:{req.model}] {req.prompt[:60]}"
+        return Response(text, req.model, len(req.prompt) // 4, len(text) // 4, 0.001)
+
+
+def build_provider(name: str, cfg: dict) -> Provider:
+    t = cfg.get("type")
+    if t == "openai_compat":
+        return OpenAICompatProvider(name, cfg.get("base_url", "https://api.openai.com/v1"),
+                                    cfg.get("api_key_env"), cfg.get("headers"))
+    if t == "anthropic":
+        return AnthropicProvider(name, cfg.get("base_url", "https://api.anthropic.com"),
+                                 cfg.get("api_key_env", "ANTHROPIC_API_KEY"))
+    if t == "ollama":
+        return OllamaProvider(name, cfg.get("base_url", "http://127.0.0.1:11434"), cfg.get("num_ctx", 8192))
+    if t == "command":
+        return CommandProvider(name, cfg["command"], cfg.get("stdin", False), cfg.get("strip_regex"), cfg.get("cwd"))
+    if t == "mock":
+        return MockProvider(name)
+    raise ValueError(f"provider {name}: unknown type {t!r}")
