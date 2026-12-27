@@ -2,7 +2,7 @@
 
 Provider-independent model routing and collaborating specialist agents. Python standard library only; no network calls unless you configure a provider.
 
-**Status: v0.1.0, early MVP / alpha. The API and config format may change.** 54 automated tests (mock provider) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (54 tests pass on each); `requires-python` is `>=3.10`; Linux/macOS are untested (CI workflow included, not yet run).
+**Status: v0.1.1, early MVP / alpha. The API and config format may change.** 54 automated tests (mock provider) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (54 tests pass on each); `requires-python` is `>=3.10`; Linux/macOS are untested (CI workflow included, not yet run).
 
 Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified-runs): a cross-family collaboration run, a 5-task benchmark and a live failover/cooldown run. They show the machinery works end to end; they do **not** show that one model is better than another.
 
@@ -13,6 +13,17 @@ Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified
 - **Safety:** an approval gate (deny by default) is enforced for metered spend; other action classes (publish, destructive, system) are defined in the gate for callers to use but are not yet enforced elsewhere in the library; a resource guard keeps local models off while a game or other heavy process runs; command providers never use a shell and start hidden on Windows; cooperative cancellation kills child processes.
 - **Usage honesty:** token counts a provider does not report are stored and shown as unknown (`null`), never as zero.
 - **Records:** every route, call, error, cooldown, help request, review and approval is a JSON line in `.personalai/events.jsonl`; usage and context live in SQLite. These files are written to a `.personalai/` directory under the directory you run the command from (it is created on first use and is git-ignored in this repo). Set `"data_dir"` in your config to put it somewhere else.
+
+## Vision and goals
+Rather than relying on a single AI model for every task, PersonalAI aims to coordinate multiple models and specialised agents by task complexity, cost, available resources and user preference, so individuals can configure an affordable, extensible personal AI ecosystem around their own needs.
+
+- Make personal AI orchestration accessible and affordable.
+- Reduce dependence on any single AI provider.
+- Provide transparent execution and resource monitoring.
+- Keep meaningful human control over automated actions.
+- Support community contributions.
+
+What exists today is the list under "What it does" above. Everything else (desktop interface, reusable agent templates, community channels) is planned, not shipped: see [ROADMAP](ROADMAP).
 
 ## Install and run
 ```
