@@ -1,9 +1,0 @@
-DECISION: Accept the quota cap and Wilson ranking with unchanged eligibility; prevent stale scores from rising and use 0/1, not the invalid 1/0, for a first failure.
-
-1. Cap pace by remaining quota. For active windows, score min(pace_score, clamp(remaining / reserve)). Default the per-provider reserve to 0.20 and require it to be finite and in (0, 1]. Without window metadata, keep clamped remaining; preserve expired, unknown, and local/free behavior. Apply the cap before the stale blend, then take the lower of the blended and pre-blend scores so stale data cannot improve headroom. The reserve is a cushion, not a request-fit check, and can leave quota unused near reset.
-
-   Fixed-clock test: 5% remaining with 5% of the window left scores 0.25; 50% remaining with 50% left scores 1.0. Cross STALE_AFTER_S with the same quota and reset inputs: the low score cannot rise, and the high score falls toward neutral. Keep zero remaining near reset as a regression check.
-
-2. Rank eligible models by the one-sided 95% Wilson lower bound (z=1.645; zero trials score 0). Keep the current posterior mean for any existing eligibility gates; verify floor() and its callers before rollout. On 5% of decisions, sample uniformly from eligible models with fewer than five trials, if any; otherwise use Wilson ranking.
-
-   Deterministic test: 190/200 outranks 4/4; injected randomness can select each eligible low-trial model (0/0, 1/1, 0/1), never an ineligible one. Assert gate decisions are unchanged. No tests were run.

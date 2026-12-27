@@ -7,7 +7,7 @@ name = "personalai"
 version = "0.1.0"
 description = "Provider-independent model routing and collaborating specialist agents (stdlib only)."
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 dependencies = []
 

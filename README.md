@@ -2,7 +2,7 @@
 
 Provider-independent model routing and collaborating specialist agents. Python standard library only; no network calls unless you configure a provider.
 
-**Status: v0.1.0, early MVP / alpha. The API and config format may change.** 54 automated tests (mock provider) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.14 only; `requires-python` is declared `>=3.9` but older versions and Linux/macOS are untested (CI workflow included, not yet run).
+**Status: v0.1.0, early MVP / alpha. The API and config format may change.** 54 automated tests (mock provider) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.14 only; `requires-python` is `>=3.10`; Linux/macOS are untested (CI workflow included, not yet run).
 
 Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified-runs): a cross-family collaboration run, a 5-task benchmark and a live failover/cooldown run. They show the machinery works end to end; they do **not** show that one model is better than another.
 
@@ -10,7 +10,7 @@ Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified
 - **Routing:** each task (kind, complexity, importance, context size) is scored against every configured model on capability, speed, pace-aware usage headroom, observed reliability and resource cost. No vendor or model is preferred by default; lower usage is never treated as "better" by itself.
 - **Recovery:** rate limits, auth errors and outages put the provider on a cooldown and fall back to the next candidate; transient errors retry once; a failed quality check *escalates* to a stronger model and never re-runs the one that failed.
 - **Collaboration:** propose, then independent review (a different model family when one exists), revise, then coordinator reconciliation. Help requests are bounded, deduplicated and cannot be circular. File claims stop two agents writing the same path.
-- **Safety:** approval gate denies publish/spend/destructive/system actions by default; metered billing needs opt-in; a resource guard keeps local models off while a game or other heavy process runs; command providers never use a shell and start hidden on Windows; cooperative cancellation kills child processes.
+- **Safety:** an approval gate (deny by default) is enforced for metered spend; other action classes (publish, destructive, system) are defined in the gate for callers to use but are not yet enforced elsewhere in the library; a resource guard keeps local models off while a game or other heavy process runs; command providers never use a shell and start hidden on Windows; cooperative cancellation kills child processes.
 - **Usage honesty:** token counts a provider does not report are stored and shown as unknown (`null`), never as zero.
 - **Records:** every route, call, error, cooldown, help request, review and approval is a JSON line in `.personalai/events.jsonl`; usage and context live in SQLite.
 

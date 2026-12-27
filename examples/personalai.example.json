@@ -54,9 +54,9 @@
   },
   "resource_guard": {
     "busy_processes": [
-      "GTA5.exe",
-      "destiny2.exe",
-      "RainbowSix.exe"
+      "MyGame.exe",
+      "AnotherGame.exe",
+      "HeavyRender.exe"
     ]
   },
   "allowances": {
