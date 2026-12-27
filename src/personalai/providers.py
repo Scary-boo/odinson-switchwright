@@ -43,8 +43,8 @@ class Request:
 class Response:
     text: str
     served_model: str = ""
-    tokens_in: int = 0
-    tokens_out: int = 0
+    tokens_in: Optional[int] = None      # None = the provider did not report it (unknown, not zero)
+    tokens_out: Optional[int] = None
     latency: float = 0.0
     meta: dict = field(default_factory=dict)
 
@@ -184,7 +184,7 @@ class OpenAICompatProvider(Provider):
         except (KeyError, IndexError, TypeError):
             raise ProviderError("transient", "unexpected response shape")
         u = d.get("usage") or {}
-        return Response(text, d.get("model", req.model), u.get("prompt_tokens", 0), u.get("completion_tokens", 0),
+        return Response(text, d.get("model", req.model), u.get("prompt_tokens"), u.get("completion_tokens"),
                         time.time() - t0)
 
 
@@ -205,7 +205,7 @@ class AnthropicProvider(Provider):
         except (KeyError, TypeError):
             raise ProviderError("transient", "unexpected response shape")
         u = d.get("usage") or {}
-        return Response(text, d.get("model", req.model), u.get("input_tokens", 0), u.get("output_tokens", 0),
+        return Response(text, d.get("model", req.model), u.get("input_tokens"), u.get("output_tokens"),
                         time.time() - t0)
 
 
@@ -219,7 +219,7 @@ class OllamaProvider(Provider):
         t0 = time.time()
         d = _http_json(self.base_url + "/api/generate", body, {}, req.timeout)
         return Response((d.get("response") or "").strip(), d.get("model", req.model),
-                        d.get("prompt_eval_count", 0), d.get("eval_count", 0), time.time() - t0)
+                        d.get("prompt_eval_count"), d.get("eval_count"), time.time() - t0)
 
 
 class CommandProvider(Provider):
@@ -274,7 +274,7 @@ class CommandProvider(Provider):
             if m:
                 meta["stripped"] = m.group(0).strip()[:200]
             out = self.strip.sub("", out)
-        return Response(out.strip(), req.model, 0, 0, time.time() - t0, meta)
+        return Response(out.strip(), req.model, None, None, time.time() - t0, meta)
 
 
 class MockProvider(Provider):

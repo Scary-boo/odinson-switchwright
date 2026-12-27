@@ -24,8 +24,8 @@ class CallResult:
     decision: Optional[Decision] = None
     error: str = ""
     latency: float = 0.0
-    tokens_in: int = 0
-    tokens_out: int = 0
+    tokens_in: Optional[int] = None
+    tokens_out: Optional[int] = None
 
 
 class Executor:

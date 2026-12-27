@@ -39,10 +39,10 @@ class UsageStore:
             return cur.fetchall()
 
     # -- calls -------------------------------------------------------------
-    def record_call(self, run, model_id, provider, kind, ok, latency, tin=0, tout=0, error_kind=None, ts=None):
+    def record_call(self, run, model_id, provider, kind, ok, latency, tin=None, tout=None, error_kind=None, ts=None):
         self._x("INSERT INTO calls VALUES(?,?,?,?,?,?,?,?,?,?)",
                 (ts or time.time(), run, model_id, provider, kind, int(bool(ok)), float(latency),
-                 int(tin or 0), int(tout or 0), error_kind))
+                 None if tin is None else max(0, int(tin)), None if tout is None else max(0, int(tout)), error_kind))
 
     def stats(self, model_id: str, kind: Optional[str] = None) -> dict:
         """Observed history for a model (optionally one task kind)."""
@@ -56,10 +56,11 @@ class UsageStore:
         return {"n": n, "ok": int(ok), "avg_latency": float(lat)}
 
     def summary(self) -> list:
-        rows = self._x("SELECT model_id, COUNT(*), SUM(ok), AVG(latency), SUM(tin), SUM(tout) "
+        rows = self._x("SELECT model_id, COUNT(*), SUM(ok), AVG(latency), SUM(tin), SUM(tout), COUNT(tin) "
                        "FROM calls GROUP BY model_id ORDER BY COUNT(*) DESC")
         return [{"model": m, "calls": n, "ok": int(o or 0), "avg_latency_s": round(l or 0, 2),
-                 "tokens_in": int(ti or 0), "tokens_out": int(to or 0)} for m, n, o, l, ti, to in rows]
+                 "tokens_in": None if not k else int(ti or 0), "tokens_out": None if not k else int(to or 0),
+                 "calls_with_token_counts": k} for m, n, o, l, ti, to, k in rows]   # None = unknown, never 0
 
     # -- allowances --------------------------------------------------------
     def set_allowance(self, provider, remaining, resets_at=None, window_hours=None, note="", now=None):
