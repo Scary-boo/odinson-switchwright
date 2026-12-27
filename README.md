@@ -12,7 +12,7 @@ Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified
 - **Collaboration:** propose, then independent review (a different model family when one exists), revise, then coordinator reconciliation. Help requests are bounded, deduplicated and cannot be circular. File claims stop two agents writing the same path.
 - **Safety:** an approval gate (deny by default) is enforced for metered spend; other action classes (publish, destructive, system) are defined in the gate for callers to use but are not yet enforced elsewhere in the library; a resource guard keeps local models off while a game or other heavy process runs; command providers never use a shell and start hidden on Windows; cooperative cancellation kills child processes.
 - **Usage honesty:** token counts a provider does not report are stored and shown as unknown (`null`), never as zero.
-- **Records:** every route, call, error, cooldown, help request, review and approval is a JSON line in `.personalai/events.jsonl`; usage and context live in SQLite.
+- **Records:** every route, call, error, cooldown, help request, review and approval is a JSON line in `.personalai/events.jsonl`; usage and context live in SQLite. These files are written to a `.personalai/` directory under the directory you run the command from (it is created on first use and is git-ignored in this repo). Set `"data_dir"` in your config to put it somewhere else.
 
 ## Install and run
 ```
