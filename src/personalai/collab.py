@@ -66,7 +66,8 @@ class Orchestrator:
     """The coordinator. Owns routing, delegation limits and final reconciliation."""
 
     def __init__(self, executor: Executor, registry: AgentRegistry, context: ProjectContext,
-                 events: EventLog, limits: Optional[Limits] = None):
+                 events: EventLog, limits: Optional[Limits] = None, cancel=None):
+        self.cancel = cancel
         self.ex, self.reg, self.ctx, self.events = executor, registry, context, events
         self.limits = limits or Limits()
         self._help_count = 0
@@ -89,7 +90,7 @@ class Orchestrator:
                        "'ASK <agent>: <question>' (allowed: " + ", ".join(agent.can_request) + ") and nothing else.")
         res = self.ex.call(prof, prompt, agent.system, check=check, label=f"{agent_name}:{step}",
                            exclude_families=tuple(agent.exclude_families) + tuple(exclude_families),
-                           exclude_models=tuple(agent.exclude_models))
+                           exclude_models=tuple(agent.exclude_models), cancel=self.cancel)
         if not res.ok:
             return None, StepRecord(step, agent_name, "", "", "", res.error, ok=False)
         fam = self._family(res.model_id)
@@ -149,12 +150,14 @@ class Orchestrator:
     def collaborate(self, goal: str, author: str, reviewer: str, coordinator: Optional[str] = None,
                     kind: str = "general", importance: float = 0.7) -> CollabResult:
         tid = uuid.uuid4().hex[:8]
+        if self.cancel is not None and self.cancel.cancelled:
+            return CollabResult(False, "", [], error="cancelled: " + self.cancel.reason)
         self.ctx.upsert_task(tid, goal[:120], owner=author, status="running")
         steps = []
         # 1 proposal
         r1, s1 = self.run_agent(author, goal, kind=kind, importance=importance, step="proposal")
         steps.append(s1)
-        if not r1:
+        if not r1 or (self.cancel is not None and self.cancel.cancelled):
             self.ctx.upsert_task(tid, goal[:120], author, "failed")
             return CollabResult(False, "", steps, error="proposal failed: " + s1.text)
         # 2 independent review on a different family when possible

@@ -1,0 +1,99 @@
+{
+  "project": "demo",
+  "data_dir": ".personalai",
+  "providers": {
+    "cloud_a": {
+      "type": "openai_compat",
+      "base_url": "https://api.example.invalid/v1",
+      "api_key_env": "CLOUD_A_KEY"
+    },
+    "local": {
+      "type": "ollama",
+      "base_url": "http://127.0.0.1:11434"
+    },
+    "test": {
+      "type": "mock"
+    }
+  },
+  "models": [
+    {
+      "id": "cloud-large",
+      "provider": "cloud_a",
+      "model": "large-1",
+      "family": "famA",
+      "strengths": {
+        "general": 0.9,
+        "architecture": 0.92,
+        "security": 0.9,
+        "routine": 0.85
+      },
+      "context": 200000,
+      "speed": 0.4,
+      "resource": 0.1,
+      "billing": "subscription"
+    },
+    {
+      "id": "local-small",
+      "provider": "local",
+      "model": "small:7b",
+      "family": "famB",
+      "strengths": {
+        "general": 0.5,
+        "routine": 0.7
+      },
+      "context": 8192,
+      "speed": 0.5,
+      "resource": 0.7,
+      "billing": "free",
+      "local": true
+    }
+  ],
+  "policy": {
+    "allow_metered": false,
+    "local_when_busy": "avoid"
+  },
+  "resource_guard": {
+    "busy_processes": [
+      "GTA5.exe",
+      "destiny2.exe",
+      "RainbowSix.exe"
+    ]
+  },
+  "allowances": {
+    "cloud_a": {
+      "remaining": 0.7,
+      "window_hours": 5
+    }
+  },
+  "agents": [
+    {
+      "name": "architect",
+      "role": "designs",
+      "system": "You design systems.",
+      "kinds": [
+        "architecture",
+        "planning"
+      ],
+      "can_request": [
+        "security"
+      ]
+    },
+    {
+      "name": "security",
+      "role": "reviews risk",
+      "system": "You review for security.",
+      "kinds": [
+        "security",
+        "review"
+      ],
+      "can_request": [
+        "architect"
+      ]
+    }
+  ],
+  "limits": {
+    "max_help_depth": 2,
+    "max_help_total": 4,
+    "max_revisions": 1
+  }
+}

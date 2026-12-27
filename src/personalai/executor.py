@@ -37,7 +37,7 @@ class Executor:
     def call(self, task: TaskProfile, prompt: str, system: str = "", *,
              check: Optional[Callable[[str], bool]] = None, max_attempts: Optional[int] = None,
              exclude_families=(), exclude_models=(), label: str = "", timeout: float = 120.0,
-             meta: Optional[dict] = None) -> CallResult:
+             meta: Optional[dict] = None, cancel=None) -> CallResult:
         """Route, call, recover.
 
         - rate_limit  -> cool the provider down, move to the next candidate
@@ -54,6 +54,9 @@ class Executor:
         self.events.emit("route", label=label, task=task.__dict__, decision=decision.explain())
         first_decision = decision
         while len(attempts) < max_attempts:
+            if cancel is not None and cancel.cancelled:
+                self.events.emit("cancelled", label=label, reason=cancel.reason)
+                return CallResult(False, attempts=attempts, decision=first_decision, error="cancelled: " + cancel.reason)
             cand = decision.chosen
             if cand is None:
                 err = "no eligible model: " + "; ".join(f"{m}: {r}" for m, r in decision.rejected[:6])
@@ -61,7 +64,7 @@ class Executor:
                 return CallResult(False, attempts=attempts, decision=first_decision, error=err)
             m = cand.model
             tried.add(m.id)
-            res = self._try_model(m, task, prompt, system, timeout, label, attempts, meta)
+            res = self._try_model(m, task, prompt, system, timeout, label, attempts, meta, cancel)
             if res is not None:
                 if check is not None and not self._passes(check, res.text):
                     self.usage.record_call(self.events.run_id, m.id, m.provider, task.kind, False, res.latency,
@@ -88,13 +91,13 @@ class Executor:
         except Exception:
             return False
 
-    def _try_model(self, m, task, prompt, system, timeout, label, attempts, meta) -> Optional[CallResult]:
+    def _try_model(self, m, task, prompt, system, timeout, label, attempts, meta, cancel=None) -> Optional[CallResult]:
         prov = self.providers.get(m.provider)
         if prov is None:
             attempts.append({"model": m.id, "outcome": "no_provider"})
             self.usage.set_cooldown(m.id, 3600, "provider not configured")
             return None
-        req = Request(m.model, prompt, system, task.max_output_tokens, timeout=timeout, meta=meta or {})
+        req = Request(m.model, prompt, system, task.max_output_tokens, timeout=timeout, meta=meta or {}, cancel=cancel)
         for retry in range(self.transient_retries + 1):
             t0 = time.time()
             self.events.emit("call_start", label=label, model=m.id, provider=m.provider, retry=retry)
@@ -102,6 +105,10 @@ class Executor:
                 r = prov.complete(req)
             except ProviderError as e:
                 lat = time.time() - t0
+                if e.kind == "cancelled":            # caller's choice, not the model's fault: no penalty, no cooldown
+                    self.events.emit("call_cancelled", label=label, model=m.id)
+                    attempts.append({"model": m.id, "outcome": "cancelled"})
+                    return None
                 self.usage.record_call(self.events.run_id, m.id, m.provider, task.kind, False, lat, 0, 0, e.kind)
                 self.events.emit("call_error", label=label, model=m.id, kind=e.kind, message=e.message[:200])
                 if e.kind == "transient" and retry < self.transient_retries:
