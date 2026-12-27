@@ -30,7 +30,8 @@ class CallResult:
 
 class Executor:
     def __init__(self, router: Router, providers: Dict[str, Provider], usage: UsageStore, events: EventLog,
-                 sleep: Callable[[float], None] = time.sleep, transient_retries: int = 1):
+                 sleep: Callable[[float], None] = time.sleep, transient_retries: int = 1, gate=None):
+        self.gate = gate                      # optional ApprovalGate; metered models need 'spend' approval
         self.router, self.providers, self.usage, self.events = router, providers, usage, events
         self.sleep, self.transient_retries = sleep, transient_retries
 
@@ -68,7 +69,7 @@ class Executor:
             if res is not None:
                 if check is not None and not self._passes(check, res.text):
                     self.usage.record_call(self.events.run_id, m.id, m.provider, task.kind, False, res.latency,
-                                           res.tokens_in, res.tokens_out, "check_failed")
+                                           res.tokens_in, res.tokens_out, "check_failed")      # one record, ok=0
                     attempts.append({"model": m.id, "outcome": "check_failed"})
                     self.events.emit("check_failed", label=label, model=m.id)
                     floor_q = m.quality(task.kind)       # escalate strictly above this model
@@ -77,6 +78,10 @@ class Executor:
                     self.events.emit("escalate", label=label, from_model=m.id,
                                      to=[c.model.id for c in decision.candidates[:3]])
                     continue
+                self.usage.record_call(self.events.run_id, m.id, m.provider, task.kind, True, res.latency,
+                                       res.tokens_in, res.tokens_out)
+                self.events.emit("call_ok", label=label, model=m.id, served=res.served_model,
+                                 latency=round(res.latency, 3), tin=res.tokens_in, tout=res.tokens_out)
                 attempts.append({"model": m.id, "outcome": "ok"})
                 res.attempts, res.decision = attempts, first_decision
                 return res
@@ -97,12 +102,21 @@ class Executor:
             attempts.append({"model": m.id, "outcome": "no_provider"})
             self.usage.set_cooldown(m.id, 3600, "provider not configured")
             return None
+        if m.billing == "metered" and self.gate is not None and not self.gate.check("spend", f"metered model {m.id}"):
+            attempts.append({"model": m.id, "outcome": "spend_not_approved"})
+            self.usage.set_cooldown(m.id, 600, "spend not approved")
+            return None
         req = Request(m.model, prompt, system, task.max_output_tokens, timeout=timeout, meta=meta or {}, cancel=cancel)
         for retry in range(self.transient_retries + 1):
             t0 = time.time()
             self.events.emit("call_start", label=label, model=m.id, provider=m.provider, retry=retry)
             try:
-                r = prov.complete(req)
+                try:
+                    r = prov.complete(req)
+                except ProviderError:
+                    raise
+                except Exception as ex:                    # malformed reply, protocol error: fail over, don't crash
+                    raise ProviderError("transient", f"{type(ex).__name__}: {ex}")
             except ProviderError as e:
                 lat = time.time() - t0
                 if e.kind == "cancelled":            # caller's choice, not the model's fault: no penalty, no cooldown
@@ -121,10 +135,6 @@ class Executor:
                     self.events.emit("cooldown", key=key, seconds=secs, reason=e.kind)
                 attempts.append({"model": m.id, "outcome": e.kind})
                 return None
-            self.usage.record_call(self.events.run_id, m.id, m.provider, task.kind, True, r.latency or (time.time() - t0),
-                                   r.tokens_in, r.tokens_out)
-            self.events.emit("call_ok", label=label, model=m.id, served=r.served_model, latency=round(r.latency, 3),
-                             tin=r.tokens_in, tout=r.tokens_out)
-            return CallResult(True, r.text, m.id, r.served_model or m.model, latency=r.latency,
+            return CallResult(True, r.text, m.id, r.served_model or m.model, latency=r.latency or (time.time() - t0),
                               tokens_in=r.tokens_in, tokens_out=r.tokens_out)
         return None

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 import time
@@ -63,12 +64,23 @@ class ProjectContext:
                 (time.time(), self.project, task, name, str(path)))
 
     # -- file claims: one writer per path at a time -------------------------
+    CLAIM_TTL = 900.0           # a crashed agent cannot hold a path forever
+
+    @staticmethod
+    def _norm(path: str) -> str:
+        return os.path.normcase(os.path.realpath(path))
+
     def claim(self, path: str, owner: str) -> bool:
-        rows = self._x("SELECT owner FROM claims WHERE path=?", (path,))
-        if rows and rows[0][0] != owner:
-            return False
-        self._x("INSERT OR REPLACE INTO claims VALUES(?,?,?)", (path, owner, time.time()))
-        return True
+        """Atomically take exclusive write ownership of a path. Same owner may re-claim (refreshes the TTL)."""
+        key, now = self._norm(path), time.time()
+        with self._lock:
+            self._db.execute("DELETE FROM claims WHERE ts < ?", (now - self.CLAIM_TTL,))
+            self._db.execute("INSERT OR IGNORE INTO claims VALUES(?,?,?)", (key, owner, now))
+            row = self._db.execute("SELECT owner FROM claims WHERE path=?", (key,)).fetchone()
+            if row and row[0] == owner:
+                self._db.execute("UPDATE claims SET ts=? WHERE path=?", (now, key))
+            self._db.commit()
+            return bool(row and row[0] == owner)
 
     def release(self, path: str, owner: str):
-        self._x("DELETE FROM claims WHERE path=? AND owner=?", (path, owner))
+        self._x("DELETE FROM claims WHERE path=? AND owner=?", (self._norm(path), owner))

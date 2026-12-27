@@ -8,7 +8,8 @@ from __future__ import annotations
 import sys
 from typing import Callable, Optional
 
-LEVELS = {"read": 0, "local_write": 1, "network": 2, "spend": 3, "publish": 3, "destructive": 3, "system": 3}
+LEVELS = {"read": 0, "local_write": 1, "network": 2, "spend": 3, "publish": 4, "destructive": 5, "system": 6}
+UNKNOWN = 99                                   # unknown actions rank above everything
 
 
 class ApprovalDenied(Exception):
@@ -23,13 +24,13 @@ class ApprovalGate:
     def check(self, action: str, detail: str = "") -> bool:
         lvl = LEVELS.get(action)
         if lvl is None:
-            lvl = LEVELS["system"]                 # unknown actions are treated as the most sensitive
+            lvl = UNKNOWN                          # unknown actions are treated as the most sensitive
         if lvl <= self.auto_max:
             ok, how = True, "auto"
         elif self.ask is None:
             ok, how = False, "denied (no approver)"
         else:
-            ok, how = bool(self.ask(action, detail)), "asked"
+            ok, how = (self.ask(action, detail) is True), "asked"      # only a literal True approves
         rec = {"action": action, "detail": detail[:200], "approved": ok, "how": how}
         self.log.append(rec)
         if self.events:

@@ -7,6 +7,9 @@ Errors are normalised to ProviderError.kind so the executor can decide what to d
 """
 from __future__ import annotations
 
+import http.client
+import math
+import urllib.parse
 import json
 import os
 import re
@@ -93,12 +96,34 @@ class Provider:
         raise NotImplementedError
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow redirects: urllib would re-send Authorization / x-api-key to the new host."""
+
+    def redirect_request(self, *a, **k):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+_LOOPBACK = ("127.0.0.1", "localhost", "::1", "[::1]")
+
+
+def _check_url(url: str):
+    u = urllib.parse.urlparse(url)
+    if u.scheme == "https" or (u.scheme == "http" and (u.hostname or "") in _LOOPBACK):
+        return
+    raise ProviderError("bad_request", "refusing non-https, non-loopback URL (keys would travel unencrypted)")
+
+
 def _http_json(url: str, body: dict, headers: dict, timeout: float) -> dict:
+    _check_url(url)
     data = json.dumps(body).encode("utf-8")
     r = urllib.request.Request(url, data, {"Content-Type": "application/json", **headers})
     try:
-        with urllib.request.urlopen(r, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+        with _OPENER.open(r, timeout=timeout) as resp:
+            d = json.loads(resp.read().decode("utf-8"))
+            if not isinstance(d, dict):
+                raise ProviderError("transient", "unexpected response shape (not an object)")
+            return d
     except urllib.error.HTTPError as e:
         detail = ""
         try:
@@ -108,18 +133,24 @@ def _http_json(url: str, body: dict, headers: dict, timeout: float) -> dict:
         ra = e.headers.get("Retry-After") if e.headers else None
         try:
             ra = float(ra) if ra else None
+            if ra is not None and not math.isfinite(ra):
+                ra = None
+            if ra is not None:
+                ra = max(0.0, min(ra, 3600.0))
         except ValueError:
             ra = None
         if e.code == 429:
             raise ProviderError("rate_limit", detail, ra)
         if e.code in (401, 403):
             raise ProviderError("auth", f"HTTP {e.code}")
+        if 300 <= e.code < 400:
+            raise ProviderError("unavailable", f"HTTP {e.code} redirect refused")
         if e.code in (400, 404, 413, 422):
             raise ProviderError("bad_request", f"HTTP {e.code} {detail}")
         raise ProviderError("transient", f"HTTP {e.code}")
     except urllib.error.URLError as e:
         raise ProviderError("unavailable", str(e.reason))
-    except (TimeoutError, OSError) as e:
+    except (TimeoutError, OSError, http.client.HTTPException) as e:
         raise ProviderError("transient", str(e))
     except ValueError as e:
         raise ProviderError("transient", f"bad JSON: {e}")
@@ -152,7 +183,7 @@ class OpenAICompatProvider(Provider):
             text = d["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError):
             raise ProviderError("transient", "unexpected response shape")
-        u = d.get("usage", {})
+        u = d.get("usage") or {}
         return Response(text, d.get("model", req.model), u.get("prompt_tokens", 0), u.get("completion_tokens", 0),
                         time.time() - t0)
 
@@ -173,7 +204,7 @@ class AnthropicProvider(Provider):
             text = "".join(b.get("text", "") for b in d["content"] if b.get("type") == "text")
         except (KeyError, TypeError):
             raise ProviderError("transient", "unexpected response shape")
-        u = d.get("usage", {})
+        u = d.get("usage") or {}
         return Response(text, d.get("model", req.model), u.get("input_tokens", 0), u.get("output_tokens", 0),
                         time.time() - t0)
 
@@ -199,22 +230,31 @@ class CommandProvider(Provider):
     `strip_regex` removes trailing noise (e.g. a session-id footer) from stdout.
     """
 
-    RATE_RE = re.compile(r"rate.?limit|429|usage limit|quota", re.I)
+    RATE_RE = re.compile(r"rate.?limit|\b429\b|usage limit|\bquota\b", re.I)
+    MAX_ARG_CHARS = 24000          # longer prompts must use stdin=True (Windows command lines cap near 32k)
+    SECRET_ENV = re.compile(r"(API_KEY|TOKEN|SECRET|PASSWORD)", re.I)
 
-    def __init__(self, name, command, stdin=False, strip_regex=None, cwd=None):
+    def __init__(self, name, command, stdin=False, strip_regex=None, cwd=None, keep_env=()):
         self.name, self.command, self.stdin, self.cwd = name, list(command), stdin, cwd
+        self.keep_env = set(keep_env)               # secret-looking env vars the CLI is allowed to see
         self.strip = re.compile(strip_regex, re.S) if strip_regex else None
 
     def complete(self, req: Request) -> Response:
         full = (req.system + "\n\n" + req.prompt).strip() if req.system and "{system}" not in " ".join(self.command) else req.prompt
-        argv = [a.replace("{prompt}", full).replace("{system}", req.system).replace("{model}", req.model)
-                for a in self.command]
+        if not self.stdin and len(full) > self.MAX_ARG_CHARS:
+            raise ProviderError("bad_request", "prompt too long for a command-line argument; set stdin=true")
+        subs = {"{prompt}": full, "{system}": req.system, "{model}": req.model}
+        pat = re.compile("|".join(re.escape(k) for k in subs))
+        argv = [pat.sub(lambda m: subs[m.group(0)], a) for a in self.command]     # single pass: no re-expansion
+        env = {k: v for k, v in os.environ.items() if k in self.keep_env or not self.SECRET_ENV.search(k)}
         t0 = time.time()
         try:
             proc = subprocess.Popen(argv, stdin=subprocess.PIPE if self.stdin else subprocess.DEVNULL,
                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                    encoding="utf-8", errors="replace", cwd=self.cwd, **hidden_popen_kwargs())
+                                    encoding="utf-8", errors="replace", cwd=self.cwd, env=env, **hidden_popen_kwargs())
         except OSError as e:
+            if getattr(e, "winerror", None) == 206 or getattr(e, "errno", None) == 7:      # command line too long
+                raise ProviderError("bad_request", "command line too long; set stdin=true")
             raise ProviderError("unavailable", str(e))
         try:
             out, err = _communicate(proc, full if self.stdin else None, req.timeout, req.cancel)
@@ -225,7 +265,7 @@ class CommandProvider(Provider):
             _kill(proc)
             raise ProviderError("cancelled", "cancelled by caller")
         if proc.returncode != 0:
-            tail = (err or out or "")[-300:]
+            tail = (err or "")[-300:] or (out or "")[-300:]
             raise ProviderError("rate_limit" if self.RATE_RE.search(tail) else "transient",
                                 f"exit {proc.returncode}: {tail}")
         meta = {}

@@ -1,6 +1,7 @@
 """SQLite-backed usage, allowance, cooldown and reliability store."""
 from __future__ import annotations
 
+import math
 import sqlite3
 import threading
 import time
@@ -72,11 +73,18 @@ class UsageStore:
 
     # -- cooldowns ---------------------------------------------------------
     def set_cooldown(self, key, seconds, reason="", now=None):
+        try:
+            seconds = float(seconds)
+        except (TypeError, ValueError):
+            seconds = 300.0
+        if not math.isfinite(seconds):
+            seconds = 300.0
+        seconds = max(0.0, min(seconds, 86400.0))            # never NaN/inf/negative; at most a day
         self._x("INSERT OR REPLACE INTO cooldowns VALUES(?,?,?)", (key, (now or time.time()) + seconds, reason))
 
     def cooldown(self, key, now=None) -> Optional[tuple]:
         rows = self._x("SELECT until, reason FROM cooldowns WHERE key=?", (key,))
-        if rows and rows[0][0] > (now or time.time()):
+        if rows and rows[0][0] is not None and rows[0][0] > (now or time.time()):
             return rows[0]
         return None
 

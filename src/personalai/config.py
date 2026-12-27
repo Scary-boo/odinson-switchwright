@@ -52,9 +52,9 @@ def build_system(cfg: dict, base_dir=".", providers: Optional[dict] = None, ask=
     router = Router(models, usage, guard, policy, **kw)
     for prov, a in cfg.get("allowances", {}).items():
         usage.set_allowance(prov, a["remaining"], a.get("resets_at"), a.get("window_hours"), a.get("note", ""))
-    ex = Executor(router, provs, usage, events)
     reg = AgentRegistry.from_config(cfg.get("agents", []))
     lim = Limits(**cfg.get("limits", {}))
-    orch = Orchestrator(ex, reg, context, events, lim)
     gate = ApprovalGate(ask, cfg.get("approvals", {}).get("auto_max", "local_write"), events)
+    ex = Executor(router, provs, usage, events, gate=gate)
+    orch = Orchestrator(ex, reg, context, events, lim)
     return System(router, ex, orch, usage, events, context, reg, gate, provs)

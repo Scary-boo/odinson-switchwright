@@ -7,7 +7,7 @@ def echo(tag):
 
 
 def test_review_uses_different_family_than_author(usage, events):
-    h = {"pa": echo("A"), "pb": lambda r: "Looks fine. VERDICT: APPROVE", "pc": echo("C"), "pl": echo("L")}
+    h = {"pa": echo("A"), "pb": lambda r: "Looks fine.\nVERDICT: APPROVE", "pc": echo("C"), "pl": echo("L")}
     orch, *_ = build(usage, events, handlers=h)
     res = orch.collaborate("design the thing", "architect", "security", kind="architecture")
     assert res.ok
@@ -18,7 +18,7 @@ def test_review_uses_different_family_than_author(usage, events):
 
 
 def test_revise_verdict_triggers_one_revision(usage, events):
-    h = {"pa": echo("A"), "pb": lambda r: "Missing tests. VERDICT: REVISE", "pc": echo("C"), "pl": echo("L")}
+    h = {"pa": echo("A"), "pb": lambda r: "Missing tests.\nVERDICT: REVISE", "pc": echo("C"), "pl": echo("L")}
     orch, *_ = build(usage, events, handlers=h)
     res = orch.collaborate("design the thing", "architect", "security", kind="architecture")
     assert [s.step for s in res.steps] == ["proposal", "review", "revision1", "reconcile"]
@@ -29,7 +29,7 @@ def test_help_request_answered_once_and_recorded(usage, events):
 
     def arch(req):
         calls["n"] += 1
-        if "Specialist input" in req.prompt:
+        if "specialist input from" in req.prompt:
             return "final design using security advice"
         return "ASK security: is token storage safe?"
     h = {"pa": arch, "pb": lambda r: "use a keyring", "pc": arch, "pl": arch}
@@ -43,7 +43,7 @@ def test_help_request_answered_once_and_recorded(usage, events):
 def test_circular_help_is_refused(usage, events):
     # architect asks security; security asks architect back => must be refused, not looped
     def asker(req):
-        if "Specialist input" in req.prompt or "Help is unavailable" in req.prompt:
+        if "specialist input from" in req.prompt or "Help is unavailable" in req.prompt:
             return "done"
         return "ASK architect: what do you think?" if "audit" in req.prompt else "ASK security: audit this"
     h = {p: asker for p in ("pa", "pb", "pc", "pl")}
@@ -67,7 +67,8 @@ def test_fan_out_dedupes_identical_work(usage, events):
     orch, _, provs, _ = build(usage, events)
     out = orch.fan_out([{"agent": "coder", "instruction": "x"}, {"agent": "coder", "instruction": "x"},
                         {"agent": "coder", "instruction": "y"}])
-    assert len(out) == 2
+    assert len(out) == 3 and out[0] is out[1]                       # aligned with input, duplicates share one run
+    assert sum(len(p.calls) for p in provs.values()) == 2           # identical work executed once
 
 
 def test_file_claims_prevent_conflicting_writes(usage, events):
