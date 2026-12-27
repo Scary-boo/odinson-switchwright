@@ -2,7 +2,7 @@
 
 Provider-independent model routing and collaborating specialist agents. Python standard library only; no network calls unless you configure a provider.
 
-**Status: v0.1.0, early MVP / alpha. The API and config format may change.** 54 automated tests (mock provider) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.14 only; `requires-python` is `>=3.10`; Linux/macOS are untested (CI workflow included, not yet run).
+**Status: v0.1.0, early MVP / alpha. The API and config format may change.** 54 automated tests (mock provider) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (54 tests pass on each); `requires-python` is `>=3.10`; Linux/macOS are untested (CI workflow included, not yet run).
 
 Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified-runs): a cross-family collaboration run, a 5-task benchmark and a live failover/cooldown run. They show the machinery works end to end; they do **not** show that one model is better than another.
 
@@ -28,7 +28,7 @@ Providers: `openai_compat`, `anthropic`, `ollama`, `command` (wrap any CLI), `mo
 ## Limits (honest list)
 - The bundled benchmark tasks are easy; the two models tried passed all of them, so they do not rank models yet.
 - The command provider cannot read token counts (reported as unknown) and its served-model name is the one requested.
-- Python 3.14 on Windows is the only verified platform.
+- Verified: Windows 11 with Python 3.11, 3.12 and 3.14. Python 3.10, 3.13 and Linux/macOS are untested (the CI workflow covers them but has not been run).
 - Model strength numbers in the config are your estimates; automatic calibration from outcomes is not built yet.
 - Usage allowances are supplied by you (or a script); there is no automatic provider usage scraping.
 - No streaming, tool-calling loop or web UI yet.
