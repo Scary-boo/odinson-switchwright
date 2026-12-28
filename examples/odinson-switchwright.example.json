@@ -1,6 +1,6 @@
 {
   "project": "demo",
-  "data_dir": ".personalai",
+  "data_dir": ".odinson-switchwright",
   "providers": {
     "cloud_a": {
       "type": "openai_compat",

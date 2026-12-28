@@ -1,15 +1,15 @@
 import pytest
 
-from personalai.agents import Agent, AgentRegistry
-from personalai.collab import Limits, Orchestrator
-from personalai.context import ProjectContext
-from personalai.events import EventLog
-from personalai.executor import Executor
-from personalai.models import ModelSpec
-from personalai.providers import MockProvider
-from personalai.resources import ResourceGuard
-from personalai.router import Policy, Router
-from personalai.usage import UsageStore
+from odinson_switchwright.agents import Agent, AgentRegistry
+from odinson_switchwright.collab import Limits, Orchestrator
+from odinson_switchwright.context import ProjectContext
+from odinson_switchwright.events import EventLog
+from odinson_switchwright.executor import Executor
+from odinson_switchwright.models import ModelSpec
+from odinson_switchwright.providers import MockProvider
+from odinson_switchwright.resources import ResourceGuard
+from odinson_switchwright.router import Policy, Router
+from odinson_switchwright.usage import UsageStore
 
 NOW = 1_000_000.0
 

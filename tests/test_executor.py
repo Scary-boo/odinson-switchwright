@@ -1,5 +1,5 @@
-from personalai.models import TaskProfile
-from personalai.providers import ProviderError
+from odinson_switchwright.models import TaskProfile
+from odinson_switchwright.providers import ProviderError
 from conftest import build
 
 T = TaskProfile("architecture", 0.9, 0.9)

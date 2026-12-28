@@ -38,7 +38,7 @@ def load_config(path) -> dict:
 
 def build_system(cfg: dict, base_dir=".", providers: Optional[dict] = None, ask=None, clock=None) -> System:
     base = Path(base_dir)
-    data = base / cfg.get("data_dir", ".personalai")
+    data = base / cfg.get("data_dir", ".odinson-switchwright")
     events = EventLog(data / "events.jsonl")
     usage = UsageStore(data / "usage.db")
     context = ProjectContext(data / "context.db", cfg.get("project", "default"))

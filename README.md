@@ -1,8 +1,8 @@
-# PersonalAI
+# Odinson Switchwright
 
 Provider-independent model routing and collaborating specialist agents. Python standard library only; no network calls unless you configure a provider.
 
-**Status: v0.1.1, early MVP / alpha. The API and config format may change.** 54 automated tests (mock provider) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (54 tests pass on each); `requires-python` is `>=3.10`; Linux/macOS are untested (CI workflow included, not yet run).
+**Status: v0.2.0, early MVP / alpha. The API and config format may change.** 57 automated tests (mock provider) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
 
 Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified-runs): a cross-family collaboration run, a 5-task benchmark and a live failover/cooldown run. They show the machinery works end to end; they do **not** show that one model is better than another.
 
@@ -12,10 +12,10 @@ Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified
 - **Collaboration:** propose, then independent review (a different model family when one exists), revise, then coordinator reconciliation. Help requests are bounded, deduplicated and cannot be circular. File claims stop two agents writing the same path.
 - **Safety:** an approval gate (deny by default) is enforced for metered spend; other action classes (publish, destructive, system) are defined in the gate for callers to use but are not yet enforced elsewhere in the library; a resource guard keeps local models off while a game or other heavy process runs; command providers never use a shell and start hidden on Windows; cooperative cancellation kills child processes.
 - **Usage honesty:** token counts a provider does not report are stored and shown as unknown (`null`), never as zero.
-- **Records:** every route, call, error, cooldown, help request, review and approval is a JSON line in `.personalai/events.jsonl`; usage and context live in SQLite. These files are written to a `.personalai/` directory under the directory you run the command from (it is created on first use and is git-ignored in this repo). Set `"data_dir"` in your config to put it somewhere else.
+- **Records:** every route, call, error, cooldown, help request, review and approval is a JSON line in `.odinson-switchwright/events.jsonl`; usage and context live in SQLite. These files are written to a `.odinson-switchwright/` directory under the directory you run the command from (it is created on first use and is git-ignored in this repo). Set `"data_dir"` in your config to put it somewhere else.
 
 ## Vision and goals
-Rather than relying on a single AI model for every task, PersonalAI aims to coordinate multiple models and specialised agents by task complexity, cost, available resources and user preference, so individuals can configure an affordable, extensible personal AI ecosystem around their own needs.
+Rather than relying on a single AI model for every task, Odinson Switchwright aims to coordinate multiple models and specialised agents by task complexity, cost, available resources and user preference, so individuals can configure an affordable, extensible personal AI ecosystem around their own needs.
 
 - Make personal AI orchestration accessible and affordable.
 - Reduce dependence on any single AI provider.
@@ -27,10 +27,11 @@ What exists today is the list under "What it does" above. Everything else (deskt
 
 ## Install and run
 ```
-pip install -e .[dev]
-pytest
-personalai --config examples/personalai.example.json route "design a migration plan" --importance 0.8
+pip install git+https://github.com/Scary-boo/odinson-switchwright
+odinson-switchwright init          # writes an offline starter config (mock model)
+odinson-switchwright route "design a migration plan" --importance 0.8
 ```
+Then edit `odinson-switchwright.json` to add real providers; see `examples/`. For development: `pip install -e .[dev]` and `pytest`.
 Providers: `openai_compat`, `anthropic`, `ollama`, `command` (wrap any CLI), `mock`. API keys are read from environment variables named in the config, never stored.
 
 ## Benchmark
@@ -39,9 +40,13 @@ Providers: `openai_compat`, `anthropic`, `ollama`, `command` (wrap any CLI), `mo
 ## Limits (honest list)
 - The bundled benchmark tasks are easy; the two models tried passed all of them, so they do not rank models yet.
 - The command provider cannot read token counts (reported as unknown) and its served-model name is the one requested.
-- Verified: Windows 11 with Python 3.11, 3.12 and 3.14. Python 3.10, 3.13 and Linux/macOS are untested (the CI workflow covers them but has not been run).
+- macOS is untested. It is a library and CLI, not a full assistant: see [how it compares](docs/COMPARISON.md).
 - Model strength numbers in the config are your estimates; automatic calibration from outcomes is not built yet.
 - Usage allowances are supplied by you (or a script); there is no automatic provider usage scraping.
 - No streaming, tool-calling loop or web UI yet.
+
+Renamed from PersonalAI in 0.2.0: import `odinson_switchwright`, and the data directory is now `.odinson-switchwright/` (move an old `.personalai/` there to keep its records).
+
+Independent project, not affiliated with or endorsed by Marvel or Disney.
 
 MIT licensed. See NOTICE.md.

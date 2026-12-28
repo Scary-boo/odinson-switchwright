@@ -1,4 +1,4 @@
-from personalai.providers import Response, CommandProvider, Request
+from odinson_switchwright.providers import Response, CommandProvider, Request
 import sys
 
 

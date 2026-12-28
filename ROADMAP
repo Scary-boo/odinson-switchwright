@@ -21,7 +21,7 @@ My private prototype and experimentation currently cover:
 ## Public Release Roadmap
 
 - [x] Separate reusable components from private configurations and personal data. (public repo is a clean-room project; history scanned for secrets and paths)
-- [x] Publish installation and configuration documentation. (README, `examples/personalai.example.json`)
+- [x] Publish installation and configuration documentation. (README, `examples/odinson-switchwright.example.json`)
 - [x] Implement a configurable multi-provider routing system. (v0.1.0)
 - [ ] Develop reusable specialist agent templates.
 - [ ] Improve task delegation and execution logging.

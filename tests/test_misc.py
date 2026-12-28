@@ -3,11 +3,11 @@ import sys
 
 import pytest
 
-from personalai.approvals import ApprovalDenied, ApprovalGate
-from personalai.classify import classify
-from personalai.config import build_system
-from personalai.events import EventLog
-from personalai.providers import CommandProvider, ProviderError, Request, build_provider
+from odinson_switchwright.approvals import ApprovalDenied, ApprovalGate
+from odinson_switchwright.classify import classify
+from odinson_switchwright.config import build_system
+from odinson_switchwright.events import EventLog
+from odinson_switchwright.providers import CommandProvider, ProviderError, Request, build_provider
 
 
 def test_classify_kinds_and_override():
@@ -69,4 +69,4 @@ def test_build_system_from_config(tmp_path):
     s = build_system(cfg, base_dir=tmp_path)
     r = s.executor.call(classify("hello"), "hello")
     assert r.ok and r.model_id == "m1"
-    assert (tmp_path / ".personalai" / "events.jsonl").exists()
+    assert (tmp_path / ".odinson-switchwright" / "events.jsonl").exists()

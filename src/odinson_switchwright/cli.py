@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 
+from . import __version__
 from .approvals import console_ask
 from .classify import classify
 from .config import build_system, load_config
@@ -14,6 +16,25 @@ from .events import EventLog
 def _load(args):
     cfg = load_config(args.config)
     return build_system(cfg, base_dir=args.base_dir, ask=console_ask)
+
+
+STARTER = {
+    "data_dir": ".odinson-switchwright",
+    "providers": {"demo": {"type": "mock"}},
+    "models": [{"id": "demo", "provider": "demo", "model": "demo", "family": "demo"}],
+}
+
+
+def cmd_init(args):
+    """Write a starter config that runs offline; never overwrite an existing one."""
+    try:
+        with open(args.config, "x", encoding="utf-8") as fh:
+            json.dump(STARTER, fh, indent=2)
+    except FileExistsError:
+        print(f"{args.config} already exists; left unchanged", file=sys.stderr)
+        return 1
+    print(f"Wrote {args.config} with an offline mock model. Try: odinson-switchwright route \"fix a bug\"")
+    return 0
 
 
 def cmd_route(args):
@@ -47,8 +68,9 @@ def cmd_report(args):
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="personalai")
-    ap.add_argument("--config", default="personalai.json")
+    ap = argparse.ArgumentParser(prog="odinson-switchwright")
+    ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    ap.add_argument("--config", default="odinson-switchwright.json")
     ap.add_argument("--base-dir", default=".")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn in (("route", cmd_route), ("run", cmd_run)):
@@ -61,7 +83,11 @@ def main(argv=None) -> int:
     p.add_argument("--coordinator"); p.add_argument("--kind", default="general")
     p.set_defaults(fn=cmd_collab)
     p = sub.add_parser("report"); p.set_defaults(fn=cmd_report)
+    p = sub.add_parser("init", help="write an offline starter config"); p.set_defaults(fn=cmd_init)
     args = ap.parse_args(argv)
+    if args.cmd != "init" and not os.path.isfile(args.config):
+        print(f"No config at {args.config}. Run: odinson-switchwright init", file=sys.stderr)
+        return 2
     return args.fn(args) or 0
 
 

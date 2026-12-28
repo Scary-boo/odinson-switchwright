@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+- **Renamed** PersonalAI to Odinson Switchwright (breaking): package and command `odinson-switchwright`, import `odinson_switchwright`, data directory `.odinson-switchwright/`, default config `odinson-switchwright.json`, environment variable `ODINSON_SWITCHWRIGHT_BUSY`.
+- New: `init` writes an offline starter config; `--version`; a missing config prints a hint instead of a traceback.
+- Fix: `__version__` reported 0.1.0 in the 0.1.1 release.
+- Docs: comparison with personal AI assistants.
+
 ## 0.1.1
 - Fix: the source distribution now includes `tests/conftest.py`, `benchmarks/`, `examples/`, `docs/` and the changelog, so the test suite runs from an unpacked sdist.
 - Packaging: SPDX `license = "MIT"` with `license-files` (replaces the deprecated table form; needs setuptools>=77).

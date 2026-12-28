@@ -1,9 +1,9 @@
 import sys
 import time
 
-from personalai.cancel import CancelToken
-from personalai.models import TaskProfile
-from personalai.providers import CommandProvider, ProviderError, Request
+from odinson_switchwright.cancel import CancelToken
+from odinson_switchwright.models import TaskProfile
+from odinson_switchwright.providers import CommandProvider, ProviderError, Request
 from conftest import build
 
 

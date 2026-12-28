@@ -17,8 +17,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from personalai.config import build_system, load_config      # noqa: E402
-from personalai.models import TaskProfile                      # noqa: E402
+from odinson_switchwright.config import build_system, load_config      # noqa: E402
+from odinson_switchwright.models import TaskProfile                      # noqa: E402
 
 
 def strip_fence(t: str) -> str:
@@ -63,7 +63,7 @@ def main():
     ap.add_argument("--base-dir", default=None)
     a = ap.parse_args()
     cfg = load_config(a.config)
-    base = a.base_dir or tempfile.mkdtemp(prefix="personalai-bench-")
+    base = a.base_dir or tempfile.mkdtemp(prefix="odinson-switchwright-bench-")
     s = build_system(cfg, base)
     ids = list(s.router.models)
     tasks = json.loads(Path(a.tasks).read_text(encoding="utf-8"))

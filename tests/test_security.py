@@ -4,10 +4,10 @@ import threading
 
 import pytest
 
-from personalai.approvals import ApprovalGate
-from personalai.providers import CommandProvider, ProviderError, Request, _check_url, _NoRedirect
-from personalai.context import ProjectContext
-from personalai.collab import VERDICT_RE, fence
+from odinson_switchwright.approvals import ApprovalGate
+from odinson_switchwright.providers import CommandProvider, ProviderError, Request, _check_url, _NoRedirect
+from odinson_switchwright.context import ProjectContext
+from odinson_switchwright.collab import VERDICT_RE, fence
 from conftest import build
 import sys
 
@@ -94,7 +94,7 @@ def test_fan_out_aligned_and_survives_bad_agent(usage, events):
 
 
 def test_check_failure_recorded_once_and_metered_needs_spend_approval(usage, events):
-    from personalai.models import TaskProfile
+    from odinson_switchwright.models import TaskProfile
     _, ex, provs, _ = build(usage, events)
     ex.call(TaskProfile("routine", 0.1, 0.1), "q", check=lambda t: False, max_attempts=1)
     total = sum(usage.stats(m)["n"] for m in ("big-a", "mid-b", "small-c", "local-d"))

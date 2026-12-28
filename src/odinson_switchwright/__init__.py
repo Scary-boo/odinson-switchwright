@@ -1,5 +1,5 @@
-"""PersonalAI: provider-independent model routing and collaborating specialist agents."""
-__version__ = "0.1.0"
+"""Odinson Switchwright: provider-independent model routing and collaborating specialist agents."""
+__version__ = "0.2.0"
 
 from .models import ModelSpec, TaskProfile  # noqa: E402,F401
 from .router import Policy, Router  # noqa: E402,F401

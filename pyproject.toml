@@ -3,8 +3,8 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "personalai"
-version = "0.1.1"
+name = "odinson-switchwright"
+version = "0.2.0"
 description = "Provider-independent model routing and collaborating specialist agents (stdlib only)."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,7 +16,7 @@ dependencies = []
 dev = ["pytest>=7"]
 
 [project.scripts]
-personalai = "personalai.cli:main"
+odinson-switchwright = "odinson_switchwright.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

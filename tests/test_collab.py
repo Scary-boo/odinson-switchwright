@@ -1,4 +1,4 @@
-from personalai.collab import Limits
+from odinson_switchwright.collab import Limits
 from conftest import build
 
 
@@ -80,7 +80,7 @@ def test_file_claims_prevent_conflicting_writes(usage, events):
 
 
 def test_failed_proposal_returns_error(usage, events):
-    from personalai.providers import ProviderError
+    from odinson_switchwright.providers import ProviderError
     f = {p: [ProviderError("unavailable", "x")] * 5 for p in ("pa", "pb", "pc", "pl")}
     orch, *_ = build(usage, events, failures=f)
     res = orch.collaborate("g", "architect", "security", kind="architecture")

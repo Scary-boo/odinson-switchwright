@@ -1,6 +1,6 @@
-from personalai.models import TaskProfile
-from personalai.resources import ResourceGuard
-from personalai.router import Policy, Router
+from odinson_switchwright.models import TaskProfile
+from odinson_switchwright.resources import ResourceGuard
+from odinson_switchwright.router import Policy, Router
 from conftest import NOW, make_models
 
 

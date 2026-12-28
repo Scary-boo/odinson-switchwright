@@ -1,7 +1,7 @@
 """Resource awareness: avoid heavy local inference while the machine is busy.
 
 A guard is "busy" when any of these is true:
-  * the environment variable PERSONALAI_BUSY is set to 1/true,
+  * the environment variable ODINSON_SWITCHWRIGHT_BUSY is set to 1/true,
   * a configured flag file exists,
   * a configured process name is running (checked with the OS process list).
 It only reports; the router decides what to do about it (policy.local_when_busy).
@@ -41,8 +41,8 @@ class ResourceGuard:
 
     def busy(self) -> Optional[str]:
         """Return a human-readable reason when busy, else None."""
-        if os.environ.get("PERSONALAI_BUSY", "").lower() in ("1", "true", "yes"):
-            return "PERSONALAI_BUSY set"
+        if os.environ.get("ODINSON_SWITCHWRIGHT_BUSY", "").lower() in ("1", "true", "yes"):
+            return "ODINSON_SWITCHWRIGHT_BUSY set"
         if self.flag_file and self.flag_file.exists():
             return f"flag file {self.flag_file.name} present"
         if self.probe:
