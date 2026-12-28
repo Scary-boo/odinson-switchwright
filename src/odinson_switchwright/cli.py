@@ -96,11 +96,19 @@ def _ask(s, line, prompt, allow_read):
         name = requested_file(r.text) if allow_read and r.ok else None
         if name is None:
             return r
+        _show_takeover(r)
         if used == MAX_REQUESTS:
             return replace(r, ok=False, error="too many tool requests for one message")
         result = run_request(name)
         prompt = prompt.removesuffix("\nAssistant:") + (
             f"\nAssistant: {r.text.strip()}\nTool result (read_text): {result}\nAssistant:")
+
+
+def _show_takeover(r):
+    """Say so when a model failed and another was tried, so a switch is never silent."""
+    failed = [f"{a['model']} {a['outcome']}" for a in r.attempts if a["outcome"] != "ok"]
+    if failed:
+        print(f"switch: {', '.join(failed)}" + (f" -> {r.model_id}" if r.ok else ""), file=sys.stderr)
 
 
 def cmd_chat(args):
@@ -131,6 +139,7 @@ def cmd_chat(args):
         except (ValueError, OSError) as e:
             print(f"memory not used: {e}", file=sys.stderr)
         r = _ask(s, line, prompt, args.allow_read_text)
+        _show_takeover(r)
         if r.ok:
             history.append(f"Assistant: {r.text}")
             print(f"[{r.model_id}] {r.text}")

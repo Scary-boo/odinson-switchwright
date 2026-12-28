@@ -1,0 +1,6 @@
+INCIDENT NOTE (synthetic, for demonstration only)
+Service: checkout-api
+02:10 error rate rose to 18% after deploy 41.
+02:25 rolled back to deploy 40; error rate normal by 02:31.
+Suspected cause: connection pool size changed from 50 to 5.
+Open: add a config check before the next deploy. Owner: unassigned.

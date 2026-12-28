@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- `chat` prints a `switch:` line when a model fails and another is tried.
+- New `demo/` with a synthetic incident note, a Nebius config and a local rehearsal config.
 - Examples: `ollama.json` (local model) and `nebius-failover.json` (injected primary failure, then Nebius; not yet run against Nebius).
 - The file-read instructions no longer contain a sample filename that a small local model copied.
 - New: `chat --allow-read-text` lets the model ask to read one `workspace-text` file; off by default, approved per read, at most 3 requests per message. Tested with the mock model only.

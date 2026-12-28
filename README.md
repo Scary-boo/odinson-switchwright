@@ -89,6 +89,8 @@ odinson-switchwright --config examples/nebius-failover.json run "say hello"
 ```
 The `attempts` list shows `primary-down: unavailable` and then the Nebius result. This calls a paid service, although Nebius may give free credits; check its current pricing. The path is tested against a local fake server only, **not yet against Nebius**.
 
+A guided version with a synthetic incident note is in [demo/](demo/README.md).
+
 ## Memory
 ```
 odinson-switchwright memory add "I prefer short answers"
