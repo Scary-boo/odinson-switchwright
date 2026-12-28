@@ -1,8 +1,11 @@
 import io
 import json
 import os
+import stat
 import subprocess
 import sys
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -110,3 +113,19 @@ def test_file_symlink_is_denied(workspace, monkeypatch):
     except OSError as exc:
         pytest.skip(f"file symlinks unavailable: {exc}")
     assert invoke(monkeypatch, "link.txt")[:2] == (1, "")
+
+
+def test_reported_symlink_is_denied_without_opening(workspace, monkeypatch):
+    """Runs where real symlinks can't be created: lstat is faked to report one."""
+    real = Path.lstat
+
+    def fake(path):
+        if path.name == "note.txt":
+            return SimpleNamespace(st_mode=stat.S_IFLNK | 0o777, st_nlink=1)
+        return real(path)
+
+    monkeypatch.setattr(Path, "lstat", fake)
+    monkeypatch.setattr(os, "open", lambda *a, **k: pytest.fail("a link must not be opened"))
+    status, out, err = invoke(monkeypatch, "note.txt")
+    assert (status, out) == (1, "")
+    assert "without links" in err

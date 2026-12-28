@@ -2,7 +2,7 @@
 
 Provider-independent model routing and collaborating specialist agents. Python standard library only; no network calls unless you configure a provider.
 
-**Status: v0.2.1, early MVP / alpha. The API and config format may change.** 64 automated tests (mock provider) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
+**Status: v0.2.1, early MVP / alpha. The API and config format may change.** 87 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
 
 Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified-runs): a cross-family collaboration run, a 5-task benchmark and a live failover/cooldown run. They show the machinery works end to end; they do **not** show that one model is better than another.
 
@@ -25,8 +25,28 @@ Rather than relying on a single AI model for every task, Odinson Switchwright ai
 
 What exists today is the list under "What it does" above. Everything else (desktop interface, reusable agent templates, community channels) is planned, not shipped: see [ROADMAP](ROADMAP).
 
-## Quick start
-Needs Python 3.10+ and Git. No API key: the starter config uses a built-in mock model that only echoes your text.
+## Features at a glance
+| Feature | Command | Status |
+|---|---|---|
+| Inspect a routing decision | `route` | 0.2.1 |
+| One-off task, or multi-agent collaboration | `run`, `collab` | 0.2.1 |
+| Conversation (history ends with the session) | `chat` | 0.2.1 |
+| Usage report | `report` | 0.2.1 |
+| Notes you choose to keep | `memory`, `/remember` | unreleased |
+| Approved preview of one local text file | `read-text` | unreleased; not callable by models |
+
+## Install and try
+No API key needed. From a checkout of this repository, in an activated virtual environment (Python 3.10+):
+
+```
+python -m pip install .
+odinson-switchwright init
+odinson-switchwright chat
+```
+`init` writes a config for a built-in mock model that only echoes your text, so this shows the program works, not what a model would answer. Type `/exit` to leave.
+
+## Quick start from GitHub
+Needs Python 3.10+ and Git. This installs the published `main` branch, which may not include unreleased features.
 
 ```
 python -m venv .venv
@@ -41,7 +61,7 @@ To talk to a real model, edit `providers` and `models` in `odinson-switchwright.
 
 ## Preview a workspace text file (unreleased)
 
-This command is not in the public release yet. To try it, install the local review branch from its checkout with `python -m pip install .` in your virtual environment.
+This command is not in the public release yet. To try it, install from a checkout that contains it (see "Install and try").
 
 From a trusted **local** working directory, create `workspace-text/` and put a non-sensitive UTF-8 file named `note.txt` inside it. In an interactive terminal, run:
 
@@ -75,7 +95,9 @@ Providers: `openai_compat`, `anthropic`, `ollama`, `command` (wrap any CLI), `mo
 - macOS is untested. It is a library and CLI, not a full assistant: see [how it compares](docs/COMPARISON.md).
 - Model strength numbers in the config are your estimates; automatic calibration from outcomes is not built yet.
 - Usage allowances are supplied by you (or a script); there is no automatic provider usage scraping.
-- No streaming, tool-calling loop or web UI yet.
+- No streaming, tool-calling loop, web UI, voice, scheduler or messaging channels.
+- `read-text` is a local preview for you. Models cannot call it, and nothing it reads is sent anywhere.
+- `chat` history is not saved. Memory holds only notes you add, as unencrypted text.
 
 Renamed from PersonalAI in 0.2.0: import `odinson_switchwright`, and the data directory is now `.odinson-switchwright/` (move an old `.personalai/` there to keep its records).
 
