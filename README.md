@@ -39,6 +39,18 @@ odinson-switchwright chat
 ```
 To talk to a real model, edit `providers` and `models` in `odinson-switchwright.json`; `examples/` shows the format. Run commands from the same folder so they find the config and data. For development: `pip install -e .[dev]` and `pytest`.
 
+## Preview a workspace text file (unreleased)
+
+This command is not in the public release yet. To try it, install the local review branch from its checkout with `python -m pip install .` in your virtual environment.
+
+From a trusted **local** working directory, create `workspace-text/` and put a non-sensitive UTF-8 file named `note.txt` inside it. In an interactive terminal, run:
+
+```text
+odinson-switchwright read-text note.txt
+```
+
+Type `yes` to approve that one read. A blank answer, `no`, or redirected terminal streams deny it. The command accepts only simple `.txt` filenames directly inside `workspace-text/` (no paths or links), up to 4,096 bytes. It prints an escaped JSON string to the terminal; it does not load config, write files, run commands, or send any data to a model. To discuss the text, review it and deliberately paste what you want to share into `chat`; that sends the pasted text to your configured provider. The reader is not available to models or automatic workflows. Use it only in a workspace you control, not a shared or network-mounted directory.
+
 ## Memory
 ```
 odinson-switchwright memory add "I prefer short answers"

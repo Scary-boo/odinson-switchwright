@@ -14,6 +14,7 @@ from .classify import classify
 from .config import build_system, load_config
 from .events import EventLog
 from .memory import Memory
+from .workspace_read import cmd_read_text
 
 
 def _load(args):
@@ -158,8 +159,11 @@ def main(argv=None) -> int:
     p.set_defaults(fn=cmd_collab)
     p = sub.add_parser("report"); p.set_defaults(fn=cmd_report)
     p = sub.add_parser("init", help="write an offline starter config"); p.set_defaults(fn=cmd_init)
+    p = sub.add_parser("read-text", help="approve and preview one local workspace text file")
+    p.add_argument("filename")
+    p.set_defaults(fn=cmd_read_text)
     args = ap.parse_args(argv)
-    if args.cmd != "init" and not os.path.isfile(args.config):
+    if args.cmd not in ("init", "read-text") and not os.path.isfile(args.config):
         print(f"No config at {args.config}. Run: odinson-switchwright init", file=sys.stderr)
         return 2
     return args.fn(args) or 0

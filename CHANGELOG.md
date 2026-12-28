@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New: `read-text` previews one bounded local workspace file after interactive approval. It does not call a provider or expose a tool to models.
 - New: lasting memory. `memory add|list|forget`, and `/remember`, `/memory`, `/forget` in `chat`. Plain text file, written only on request.
 - Fix: `chat` now counts history and notes in the context-size estimate used for routing.
 - Docs: quick start with a virtual environment.
