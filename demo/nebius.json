@@ -1,5 +1,5 @@
 {
-  "project": "failover-demo",
+  "project": "evidence-review-demo",
   "providers": {
     "primary": {
       "type": "openai_compat",
@@ -23,15 +23,31 @@
       "billing": "subscription"
     },
     {
-      "id": "nebius-llama",
+      "id": "nebius-qwen",
       "provider": "nebius",
-      "model": "meta-llama/Llama-3.3-70B-Instruct",
-      "family": "llama",
+      "model": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+      "family": "qwen",
       "strengths": {
-        "general": 0.8
+        "general": 0.88
+      },
+      "billing": "subscription"
+    },
+    {
+      "id": "nebius-gpt-oss",
+      "provider": "nebius",
+      "model": "openai/gpt-oss-120b",
+      "family": "openai",
+      "strengths": {
+        "general": 0.8,
+        "review": 0.9
       },
       "billing": "subscription"
     }
+  ],
+  "agents": [
+    {"name": "analyst", "role": "incident analyst", "system": "Give a concise answer grounded in the approved files. Cite exact source text."},
+    {"name": "skeptic", "role": "independent reviewer", "system": "Check the timing and each citation. Challenge unsupported inferences."},
+    {"name": "lead", "role": "incident lead", "system": "Give a concise final answer and keep exact evidence lines for the claims you retain."}
   ],
   "policy": {
     "allow_metered": false

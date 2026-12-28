@@ -26,6 +26,7 @@ def test_transient_retries_same_model_once(usage, events):
     _, ex, provs, _ = build(usage, events, failures={"pa": [ProviderError("transient", "blip")]})
     r = ex.call(T, "q")
     assert r.ok and r.model_id == "big-a" and len(provs["pa"].calls) == 2
+    assert [a["outcome"] for a in r.attempts] == ["transient", "ok"]
 
 
 def test_quality_check_failure_escalates_to_stronger_model(usage, events):
@@ -46,7 +47,10 @@ def test_all_providers_down_reports_clear_error(usage, events):
     f = {p: [ProviderError("unavailable", "down")] * 3 for p in ("pa", "pb", "pc", "pl")}
     _, ex, _, _ = build(usage, events, failures=f)
     r = ex.call(T, "q", max_attempts=6)
-    assert not r.ok and r.error
+    assert not r.ok
+    assert "excluded by caller" not in r.error
+    assert all(f"{a['model']}: unavailable" in r.error for a in r.attempts)
+    assert len(r.attempts) == 4
 
 
 def test_no_provider_configured_skips_model(usage, events):

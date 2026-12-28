@@ -15,6 +15,7 @@ from .config import build_system, load_config
 from .events import EventLog
 from .memory import Memory
 from .read_tool import MAX_REQUESTS, SYSTEM, requested_file, run_request
+from .review import cmd_review
 from .workspace_read import cmd_read_text
 
 
@@ -184,6 +185,11 @@ def main(argv=None) -> int:
     p.add_argument("goal"); p.add_argument("--author", required=True); p.add_argument("--reviewer", required=True)
     p.add_argument("--coordinator"); p.add_argument("--kind", default="general")
     p.set_defaults(fn=cmd_collab)
+    p = sub.add_parser("review", help="review approved workspace files and check evidence quotes")
+    p.add_argument("question"); p.add_argument("--file", action="append", default=[])
+    p.add_argument("--author", default="analyst"); p.add_argument("--reviewer", default="skeptic")
+    p.add_argument("--coordinator", default="lead"); p.add_argument("--out", type=Path)
+    p.add_argument("--force", action="store_true"); p.set_defaults(fn=cmd_review)
     p = sub.add_parser("report"); p.set_defaults(fn=cmd_report)
     p = sub.add_parser("init", help="write an offline starter config"); p.set_defaults(fn=cmd_init)
     p = sub.add_parser("read-text", help="approve and preview one local workspace text file")
@@ -192,7 +198,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     if args.cmd not in ("init", "read-text") and not os.path.isfile(args.config):
         print(f"No config at {args.config}. Run: odinson-switchwright init", file=sys.stderr)
-        return 2
+        return 1 if args.cmd == "review" else 2
     return args.fn(args) or 0
 
 

@@ -67,11 +67,11 @@ def _read(root, path):
         raise ValueError("file is not valid UTF-8") from exc
     if any(not (ch.isprintable() or ch in "\r\n\t") for ch in text):
         raise ValueError("file contains non-text control characters")
-    return text
+    return text, raw
 
 
-def read_with_approval(filename, notice):
-    """Return the file's text after an interactive yes; raise ValueError with a safe reason."""
+def read_with_approval(filename, notice, *, with_bytes=False):
+    """Return approved text (optionally with the original bytes), or raise a safe ValueError."""
     if not _NAME.fullmatch(filename) or _DEVICE.fullmatch(filename):
         raise ValueError("use a simple .txt filename inside workspace-text/")
     approved = False
@@ -80,13 +80,16 @@ def read_with_approval(filename, notice):
         path = root / filename
         print(f"{notice.format(path=ascii(str(path)))} [y/N] ", end="", file=sys.stderr, flush=True)
         try:
-            approved = sys.stdin.readline(16).strip().lower() in {"y", "yes"}
+            answer = sys.stdin.readline(16)
+            approved = answer.endswith("\n") and answer.strip().lower() in {"y", "yes"}
+            print(file=sys.stderr)
         except (OSError, KeyboardInterrupt):
             pass
     if not approved:
         raise ValueError("not approved (an interactive yes is required)")
     try:
-        return _read(root, path)
+        text, raw = _read(root, path)
+        return (text, raw) if with_bytes else text
     except FileNotFoundError:
         raise ValueError("workspace or file not found") from None
     except OSError:

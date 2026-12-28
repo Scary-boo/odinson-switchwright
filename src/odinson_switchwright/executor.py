@@ -54,13 +54,15 @@ class Executor:
         decision = self.router.decide(task, exclude_models=tried, exclude_families=exclude_families)
         self.events.emit("route", label=label, task=task.__dict__, decision=decision.explain())
         first_decision = decision
-        while len(attempts) < max_attempts:
+        for _ in range(max_attempts):
             if cancel is not None and cancel.cancelled:
                 self.events.emit("cancelled", label=label, reason=cancel.reason)
                 return CallResult(False, attempts=attempts, decision=first_decision, error="cancelled: " + cancel.reason)
             cand = decision.chosen
             if cand is None:
-                err = "no eligible model: " + "; ".join(f"{m}: {r}" for m, r in decision.rejected[:6])
+                reasons = {a["model"]: a["outcome"] for a in attempts}
+                reasons.update((m, r) for m, r in decision.rejected[:6] if m not in reasons)
+                err = "no eligible model: " + "; ".join(f"{m}: {r}" for m, r in reasons.items())
                 self.events.emit("route_failed", label=label, error=err)
                 return CallResult(False, attempts=attempts, decision=first_decision, error=err)
             m = cand.model
@@ -87,7 +89,8 @@ class Executor:
                 return res
             decision = self.router.decide(task, exclude_models=tried, exclude_families=exclude_families,
                                           require_quality_above=floor_q)
-        return CallResult(False, attempts=attempts, decision=first_decision, error="attempts exhausted")
+        err = "attempts exhausted: " + "; ".join(f"{a['model']}: {a['outcome']}" for a in attempts)
+        return CallResult(False, attempts=attempts, decision=first_decision, error=err)
 
     @staticmethod
     def _passes(check, text) -> bool:
@@ -126,6 +129,7 @@ class Executor:
                 self.usage.record_call(self.events.run_id, m.id, m.provider, task.kind, False, lat, 0, 0, e.kind)
                 self.events.emit("call_error", label=label, model=m.id, kind=e.kind, message=e.message[:200])
                 if e.kind == "transient" and retry < self.transient_retries:
+                    attempts.append({"model": m.id, "outcome": e.kind})
                     self.sleep(min(2.0 * (retry + 1), 8.0))
                     continue
                 if e.kind in DEFAULT_COOLDOWN:

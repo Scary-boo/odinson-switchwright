@@ -3,7 +3,7 @@
 Providers: openai_compat (OpenAI, OpenRouter, vLLM, LM Studio, llama.cpp server, ...),
 anthropic, ollama, command (wrap any CLI), and mock (deterministic, for tests/demos).
 Errors are normalised to ProviderError.kind so the executor can decide what to do:
-  rate_limit | transient | unavailable | auth | bad_request
+  empty_response | rate_limit | transient | unavailable | auth | bad_request
 """
 from __future__ import annotations
 
@@ -180,9 +180,11 @@ class OpenAICompatProvider(Provider):
                        {"model": req.model, "messages": msgs, "max_tokens": req.max_tokens,
                         "temperature": req.temperature}, h, req.timeout)
         try:
-            text = d["choices"][0]["message"]["content"] or ""
-        except (KeyError, IndexError, TypeError):
+            text = d["choices"][0]["message"].get("content")
+        except (AttributeError, KeyError, IndexError, TypeError):
             raise ProviderError("transient", "unexpected response shape")
+        if not isinstance(text, str) or not text.strip():
+            raise ProviderError("empty_response", "no answer content")
         u = d.get("usage") or {}
         return Response(text, d.get("model", req.model), u.get("prompt_tokens"), u.get("completion_tokens"),
                         time.time() - t0)

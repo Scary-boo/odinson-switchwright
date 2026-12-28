@@ -1,5 +1,5 @@
 {
-  "project": "failover-demo",
+  "project": "evidence-review-demo",
   "data_dir": ".demo-data",
   "providers": {
     "primary": {
@@ -24,7 +24,7 @@
       "billing": "subscription"
     },
     {
-      "id": "local-rehearsal",
+      "id": "local-qwen",
       "provider": "local",
       "model": "qwen2.5-coder:7b",
       "family": "qwen",
@@ -35,5 +35,13 @@
       "billing": "free",
       "local": true
     }
-  ]
+  ],
+  "agents": [
+    {"name": "analyst", "role": "incident analyst", "system": "Give a concise answer grounded in the approved files. Cite exact source text."},
+    {"name": "skeptic", "role": "independent reviewer", "system": "Check the timing and each citation. Challenge unsupported inferences."},
+    {"name": "lead", "role": "incident lead", "system": "Give a concise final answer and keep exact evidence lines for the claims you retain."}
+  ],
+  "policy": {
+    "allow_metered": false
+  }
 }

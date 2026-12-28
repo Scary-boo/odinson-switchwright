@@ -2,8 +2,10 @@
 
 ## Unreleased
 - `chat` prints a `switch:` line when a model fails and another is tried.
-- New `demo/` with a synthetic incident note, a Nebius config and a local rehearsal config.
-- Examples: `ollama.json` (local model) and `nebius-failover.json` (injected primary failure, then Nebius; not yet run against Nebius).
+- `review` reads 1–5 individually approved workspace files, runs a multi-agent review, and checks quoted evidence against the approved files. It can save a Markdown report.
+- New `demo/` shows evidence review of three synthetic incident files, with Nebius and local rehearsal configs.
+- Examples: `ollama.json` (local model) and `nebius-failover.json` (injected primary failure, then `nebius-gpt-oss`; not yet run against Nebius).
+- Failed calls now report the model's actual outcome. OpenAI-compatible replies with no answer content fail over instead of counting as successes.
 - The file-read instructions no longer contain a sample filename that a small local model copied.
 - New: `chat --allow-read-text` lets the model ask to read one `workspace-text` file; off by default, approved per read, at most 3 requests per message. Tested with the mock model only.
 - New: `read-text` previews one bounded local workspace file after interactive approval. It does not call a provider or expose a tool to models.

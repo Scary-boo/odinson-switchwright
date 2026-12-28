@@ -3,5 +3,6 @@ include tests/conftest.py
 recursive-include tests *.py
 recursive-include benchmarks *.py *.json
 recursive-include examples *.json
+recursive-include demo *.json *.md *.txt
 recursive-include docs *
 global-exclude __pycache__ *.pyc

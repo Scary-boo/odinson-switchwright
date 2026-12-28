@@ -1,33 +1,28 @@
-# Demo: keep working when a model goes down, and approve what it reads
+# Demo: review an incident with checked quotes
 
-A synthetic incident note, a primary model that is **deliberately unreachable** (an injected failure:
-port 9 on your own machine), and a second model that takes over.
+Three synthetic files describe a checkout incident, the deploy timeline, and two configuration changes. The first model is deliberately unreachable (port 9 on your own machine).
 
 ## Setup
-Python 3.10+. From the repository root, in an activated virtual environment:
+
+From the repository root, in an activated virtual environment with Python 3.10+:
+
 ```text
 python -m pip install .
 cd demo
 ```
-Nebius run (needs a [Token Factory](https://docs.tokenfactory.nebius.com/) key; check pricing first):
+
+For Nebius, set `NEBIUS_API_KEY` in your shell. Check [Token Factory](https://docs.tokenfactory.nebius.com/) pricing first: the demo can incur charges. The Nebius path has been tested against a fake loopback server, not run live against Nebius.
+
+For a local rehearsal, use `--config rehearsal.json` in the command below with an existing Ollama setup and `qwen2.5-coder:7b`. This config contains only Qwen because no non-Qwen model was installed on the rehearsal machine. To rehearse cross-family review, add a second installed Ollama model with a different `family` (for example `llama3:8b`, family `llama`).
+
+## Run
+
 ```text
-export NEBIUS_API_KEY=...          # PowerShell: $env:NEBIUS_API_KEY="..."
-odinson-switchwright --config nebius.json chat --allow-read-text
-```
-Rehearsal without any account (needs [Ollama](https://ollama.com) and `ollama pull qwen2.5-coder:7b`):
-```text
-odinson-switchwright --config rehearsal.json chat --allow-read-text
+odinson-switchwright --config nebius.json review "What most likely caused the incident, and why is the earlier timeout change less likely?" --file incident.txt --file deploy.txt --file config.txt --out report.md
 ```
 
-## Script
-1. `Read incident.txt, then give the likely cause and three follow-up actions.`
-2. A `switch:` line shows the primary failing and which model took over.
-3. The model asks to read the file. Answer `yes`. The content is then sent to that model.
-4. `/exit`, then `odinson-switchwright --config nebius.json report` for the recorded calls
-   (use `rehearsal.json` for a rehearsal).
+Answer `yes` for each file. Nothing is sent until all three are approved. Stderr shows the injected failure and model switch, then the proposal, review, and reconciliation. The Nebius config uses Qwen and GPT-OSS as different model families when both are available; the local config reports that its reviewer was not independent.
 
-Keep it to one request: file content is not kept in chat history, so a follow-up question cannot see it.
-A failed provider is skipped for 10 minutes, so before another take delete the `.demo-data` folder,
-or no `switch:` line appears.
+Stdout shows the final answer and which quotes were found. Exact matches verify that the quoted text exists, not that the conclusion is right. A verified quote can still support a wrong conclusion: in local rehearsals a small model missed the pool-size change and approved itself, and sometimes returned no evidence lines at all. The tool says which approved files have no verified quote. Model output can vary; a missing or altered quote yields exit 2. The Markdown report includes the reviewer verdict, source byte counts and hashes, and checks.
 
-Model replies vary and can be wrong. The Nebius path has been tested against a local fake server, not yet against Nebius.
+For a retake, delete `.demo-data` in `demo/` to reset routing history and the failed primary's 10-minute cooldown. Choose another report path or pass `--force` to replace `report.md`.

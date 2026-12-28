@@ -54,6 +54,7 @@ class StepRecord:
     family: str
     text: str
     ok: bool = True
+    attempts: list = field(default_factory=list)
 
 
 @dataclass
@@ -104,7 +105,7 @@ class Orchestrator:
                            exclude_families=tuple(agent.exclude_families) + tuple(exclude_families),
                            exclude_models=tuple(agent.exclude_models), cancel=self.cancel)
         if not res.ok:
-            return None, StepRecord(step, agent_name, "", "", "", res.error, ok=False)
+            return None, StepRecord(step, agent_name, "", "", "", res.error, ok=False, attempts=res.attempts)
         fam = self._family(res.model_id)
         text = res.text
         # help requests are only honoured while below the depth limit (prevents unbounded recursion)
@@ -113,8 +114,9 @@ class Orchestrator:
             text = self._handle_help(agent_name, m.group(1), m.group(2).strip(), instruction, prof, chain, depth,
                                      exclude_families)
             if text is None:
-                return None, StepRecord(step, agent_name, res.model_id, res.served_model, fam, "help failed", ok=False)
-        rec = StepRecord(step, agent_name, res.model_id, res.served_model, fam, text)
+                return None, StepRecord(step, agent_name, res.model_id, res.served_model, fam, "help failed",
+                                        ok=False, attempts=res.attempts)
+        rec = StepRecord(step, agent_name, res.model_id, res.served_model, fam, text, attempts=res.attempts)
         self.events.emit("step", step=step, agent=agent_name, model=res.model_id, served=res.served_model,
                          family=fam, chars=len(text), attempts=res.attempts)
         self.ctx.add_note(agent_name, step, text[:600])
@@ -187,7 +189,9 @@ class Orchestrator:
 
     # -- the collaborative pipeline ---------------------------------------
     def collaborate(self, goal: str, author: str, reviewer: str, coordinator: Optional[str] = None,
-                    kind: str = "general", importance: float = 0.7) -> CollabResult:
+                    kind: str = "general", importance: float = 0.7,
+                    on_step: Optional[Callable[[StepRecord], None]] = None,
+                    final_instruction: str = "") -> CollabResult:
         tid = uuid.uuid4().hex[:8]
         with self._lock:                                   # budget and dedupe memory are per collaboration
             self._help_count, self._answered, self._pending = 0, {}, {}
@@ -195,9 +199,15 @@ class Orchestrator:
             return CollabResult(False, "", [], error="cancelled: " + self.cancel.reason)
         self.ctx.upsert_task(tid, goal[:120], owner=author, status="running")
         steps = []
+
+        def record(step):
+            steps.append(step)
+            if on_step is not None:
+                on_step(step)
+
         # 1 proposal
         r1, s1 = self.run_agent(author, goal, kind=kind, importance=importance, step="proposal")
-        steps.append(s1)
+        record(s1)
         if not r1 or (self.cancel is not None and self.cancel.cancelled):
             self.ctx.upsert_task(tid, goal[:120], author, "failed")
             return CollabResult(False, "", steps, error="proposal failed: " + s1.text)
@@ -207,9 +217,11 @@ class Orchestrator:
         r2, s2 = self.run_agent(reviewer, review_prompt, kind="review", importance=importance, step="review",
                                 exclude_families=(s1.family,) if s1.family else ())
         if not r2:   # no independent family available: fall back to any model, but record it
+            if s2.attempts:
+                record(s2)
             self.events.emit("review_not_independent", reason="no other family available")
             r2, s2 = self.run_agent(reviewer, review_prompt, kind="review", importance=importance, step="review")
-        steps.append(s2)
+        record(s2)
         vm = VERDICT_RE.findall(s2.text) if r2 else []
         verdict = vm[-1].upper() if vm else ("UNSPECIFIED" if r2 else "NONE")
         current = s1.text
@@ -218,7 +230,7 @@ class Orchestrator:
             r3, s3 = self.run_agent(author, f"{goal}\n\nYour proposal:\n{current}\n\nReviewer feedback:\n{fence('review', s2.text)}\n\n"
                                     "Produce an improved version that addresses every valid point; say which points you reject and why.",
                                     kind=kind, importance=importance, step=f"revision{i+1}")
-            steps.append(s3)
+            record(s3)
             if r3:
                 current = s3.text
         # 4 coordinator reconciles (a failed review contributes no text)
@@ -226,9 +238,10 @@ class Orchestrator:
         review_text = fence("independent review", s2.text) if r2 else "(no review was obtained)"
         r4, s4 = self.run_agent(coord, f"Goal:\n{goal}\n\nCandidate:\n{fence('candidate', current)}\n\nIndependent review:\n{review_text}\n\n"
                                 "As coordinator, decide: produce the final integrated result, resolving any disagreement. "
-                                "Begin with one line 'DECISION: <what you accepted/rejected and why>'.",
+                                "Begin with one line 'DECISION: <what you accepted/rejected and why>'."
+                                + (f" {final_instruction}" if final_instruction else ""),
                                 kind=kind, importance=importance, step="reconcile")
-        steps.append(s4)
+        record(s4)
         final = s4.text if r4 else current
         self.ctx.upsert_task(tid, goal[:120], coord, "done", result={"verdict": verdict, "models": [s.model for s in steps]})
         self.events.emit("collab_done", task=tid, verdict=verdict, models=[s.model for s in steps],

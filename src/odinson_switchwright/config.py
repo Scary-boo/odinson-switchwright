@@ -36,12 +36,13 @@ def load_config(path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
 
-def build_system(cfg: dict, base_dir=".", providers: Optional[dict] = None, ask=None, clock=None) -> System:
+def build_system(cfg: dict, base_dir=".", providers: Optional[dict] = None, ask=None, clock=None,
+                 *, ephemeral_context=False) -> System:
     base = Path(base_dir)
     data = base / cfg.get("data_dir", ".odinson-switchwright")
     events = EventLog(data / "events.jsonl")
     usage = UsageStore(data / "usage.db")
-    context = ProjectContext(data / "context.db", cfg.get("project", "default"))
+    context = ProjectContext(":memory:" if ephemeral_context else data / "context.db", cfg.get("project", "default"))
     provs = providers if providers is not None else {n: build_provider(n, c) for n, c in cfg.get("providers", {}).items()}
     models = [ModelSpec(**m) for m in cfg.get("models", [])]
     g = cfg.get("resource_guard", {})

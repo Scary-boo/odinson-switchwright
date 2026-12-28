@@ -35,6 +35,7 @@ What exists today is the list under "What it does" above. Everything else (deskt
 | Notes you choose to keep | `memory`, `/remember` | unreleased |
 | Approved preview of one local text file | `read-text` | unreleased |
 | Let the model ask to read one of those files | `chat --allow-read-text` | unreleased; off by default, you approve each read |
+| Review approved files and verify quoted evidence | `review` | unreleased |
 
 ## Install and try
 No API key needed. From a checkout of this repository, in an activated virtual environment (Python 3.10+):

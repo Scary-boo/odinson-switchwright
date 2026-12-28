@@ -23,10 +23,10 @@
       "billing": "subscription"
     },
     {
-      "id": "nebius-llama",
+      "id": "nebius-gpt-oss",
       "provider": "nebius",
-      "model": "meta-llama/Llama-3.3-70B-Instruct",
-      "family": "llama",
+      "model": "openai/gpt-oss-120b",
+      "family": "openai",
       "strengths": {
         "general": 0.8
       },

@@ -1,0 +1,4 @@
+CONFIG HISTORY (synthetic)
+Deploy 39: pool_size=50, request_timeout_ms=1000
+Deploy 40: pool_size=50, request_timeout_ms=1500
+Deploy 41: pool_size=5, request_timeout_ms=1500
