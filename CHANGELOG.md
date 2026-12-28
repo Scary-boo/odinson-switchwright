@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- New: lasting memory. `memory add|list|forget`, and `/remember`, `/memory`, `/forget` in `chat`. Plain text file, written only on request.
+- Fix: `chat` now counts history and notes in the context-size estimate used for routing.
+- Docs: quick start with a virtual environment.
+
 ## 0.2.1
 - New: `chat`, an interactive conversation with in-session history (not saved between sessions).
 

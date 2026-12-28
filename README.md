@@ -2,7 +2,7 @@
 
 Provider-independent model routing and collaborating specialist agents. Python standard library only; no network calls unless you configure a provider.
 
-**Status: v0.2.1, early MVP / alpha. The API and config format may change.** 58 automated tests (mock provider) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
+**Status: v0.2.1, early MVP / alpha. The API and config format may change.** 64 automated tests (mock provider) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
 
 Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified-runs): a cross-family collaboration run, a 5-task benchmark and a live failover/cooldown run. They show the machinery works end to end; they do **not** show that one model is better than another.
 
@@ -25,14 +25,33 @@ Rather than relying on a single AI model for every task, Odinson Switchwright ai
 
 What exists today is the list under "What it does" above. Everything else (desktop interface, reusable agent templates, community channels) is planned, not shipped: see [ROADMAP](ROADMAP).
 
-## Install and run
+## Quick start
+Needs Python 3.10+ and Git. No API key: the starter config uses a built-in mock model that only echoes your text.
+
 ```
+python -m venv .venv
+.venv\Scripts\activate          # Windows PowerShell or cmd
+source .venv/bin/activate       # Linux (use this line instead)
 pip install git+https://github.com/Scary-boo/odinson-switchwright
-odinson-switchwright init          # writes an offline starter config (mock model)
+odinson-switchwright init       # writes odinson-switchwright.json, never overwrites
 odinson-switchwright route "design a migration plan" --importance 0.8
-odinson-switchwright chat          # conversation; history lasts for the session
+odinson-switchwright chat
 ```
-Then edit `odinson-switchwright.json` to add real providers; see `examples/`. For development: `pip install -e .[dev]` and `pytest`.
+To talk to a real model, edit `providers` and `models` in `odinson-switchwright.json`; `examples/` shows the format. Run commands from the same folder so they find the config and data. For development: `pip install -e .[dev]` and `pytest`.
+
+## Memory
+```
+odinson-switchwright memory add "I prefer short answers"
+odinson-switchwright memory              # numbered list and the file's location
+odinson-switchwright memory forget 1
+```
+Inside `chat`: `/remember <note>`, `/memory`, `/forget <number>`.
+
+- Nothing is saved unless you ask. Chat history itself is still discarded on exit.
+- Notes are plain, unencrypted text in `memory.txt` in the data directory. You can edit it by hand, one note per line. Do not store passwords or keys.
+- `chat` sends your notes with every message to whichever model provider answers. `run` and `collab` do not use them.
+- Limits: 50 notes of 500 characters.
+
 Providers: `openai_compat`, `anthropic`, `ollama`, `command` (wrap any CLI), `mock`. API keys are read from environment variables named in the config, never stored.
 
 ## Benchmark

@@ -5,12 +5,15 @@ import argparse
 import json
 import os
 import sys
+from dataclasses import replace
+from pathlib import Path
 
 from . import __version__
 from .approvals import console_ask
 from .classify import classify
 from .config import build_system, load_config
 from .events import EventLog
+from .memory import Memory
 
 
 def _load(args):
@@ -37,6 +40,32 @@ def cmd_init(args):
     return 0
 
 
+def _memory(args):
+    cfg = load_config(args.config)
+    return Memory(Path(args.base_dir) / cfg.get("data_dir", ".odinson-switchwright") / "memory.txt")
+
+
+def _memory_action(mem, action, value=""):
+    """Shared by the `memory` command and chat's slash commands."""
+    try:
+        if action == "add":
+            print(f"Saved note {mem.add(value)}.")
+        elif action == "forget":
+            print(f"Forgot: {mem.forget(int(value))}")
+        else:
+            for i, note in enumerate(mem.notes(), 1):
+                print(f"{i}. {note}")
+            print(f"File: {mem.path.resolve()}", file=sys.stderr)
+    except (ValueError, OSError) as e:
+        print(f"memory: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_memory(args):
+    return _memory_action(_memory(args), args.action, " ".join(args.value))
+
+
 def cmd_route(args):
     s = _load(args)
     t = classify(args.task, kind=args.kind, complexity=args.complexity, importance=args.importance)
@@ -56,10 +85,11 @@ HISTORY_CHARS = 8000  # ponytail: newest turns by size; no summarising or saved 
 
 
 def cmd_chat(args):
-    """Interactive conversation; history lives only in this process."""
+    """Interactive conversation. History lives only in this process; notes persist on request."""
     s = _load(args)
+    mem = _memory(args)
     history = []
-    print("Type /exit to quit.", file=sys.stderr)
+    print("Type /exit to quit, /remember <note>, /memory, /forget <number>.", file=sys.stderr)
     while True:
         try:
             line = input("you> ").strip()
@@ -69,11 +99,21 @@ def cmd_chat(args):
             return 0
         if not line:
             continue
+        word, _, rest = line.partition(" ")
+        if word in ("/remember", "/memory", "/forget"):
+            _memory_action(mem, {"/remember": "add", "/forget": "forget"}.get(word, "list"), rest)
+            continue
         history.append(f"User: {line}")
         while len(history) > 1 and sum(map(len, history)) > HISTORY_CHARS:
             history.pop(0)
         prompt = "\n".join(history) + "\nAssistant:" if len(history) > 1 else line
-        r = s.executor.call(classify(line), prompt, label="chat")
+        try:
+            prompt = mem.prompt_block() + prompt
+        except (ValueError, OSError) as e:
+            print(f"memory not used: {e}", file=sys.stderr)
+        task = classify(line)
+        task = replace(task, context_tokens=max(task.context_tokens, len(prompt) // 3))
+        r = s.executor.call(task, prompt, label="chat")
         if r.ok:
             history.append(f"Assistant: {r.text}")
             print(f"[{r.model_id}] {r.text}")
@@ -109,6 +149,9 @@ def main(argv=None) -> int:
         p.add_argument("--kind"); p.add_argument("--complexity", type=float); p.add_argument("--importance", type=float)
         p.set_defaults(fn=fn)
     p = sub.add_parser("chat", help="interactive conversation"); p.set_defaults(fn=cmd_chat)
+    p = sub.add_parser("memory", help="list, add or forget lasting notes used by chat")
+    p.add_argument("action", nargs="?", choices=("list", "add", "forget"), default="list")
+    p.add_argument("value", nargs="*"); p.set_defaults(fn=cmd_memory)
     p = sub.add_parser("collab")
     p.add_argument("goal"); p.add_argument("--author", required=True); p.add_argument("--reviewer", required=True)
     p.add_argument("--coordinator"); p.add_argument("--kind", default="general")

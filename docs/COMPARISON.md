@@ -8,7 +8,7 @@ Checked 2026-12-27 from each project's own pages. Features change quickly; follo
 |---|---|---|---|---|---|
 | Chat interface | Web, desktop, mobile | Web, desktop, mobile | Messaging channels, apps, web UI, terminal | Terminal, desktop, mobile, messaging | Command line chat |
 | Voice | Yes | Not checked | Not checked | Voice memo transcription | No |
-| Memory across sessions | Yes | Yes | Yes | Yes | No automatic memory; a project context store |
+| Memory across sessions | Yes | Yes | Yes | Yes | Notes you add yourself (unreleased); no automatic memory |
 | Connectors / tools | Connected apps, browser | Connectors, code execution | Channels, plugins | Tools, skills, terminal backends | No tool-calling loop |
 | Scheduled tasks | Not checked | Yes | Not checked | Yes | No |
 | Choose model vendors | OpenAI models | Anthropic models | Swappable | Swappable | Swappable |
@@ -28,6 +28,6 @@ These are design properties, not a claim to do better than the products above; n
 
 1. Conversation is command-line only, without streaming or saved sessions (`chat`, 0.2.1).
 2. No tool calling.
-3. No memory that builds up from use.
+3. No memory that builds up from use; only notes you add (unreleased).
 4. No scheduler or messaging channels.
 5. Setup needed a hand-written config. Addressed in 0.2.0 by `init`.
