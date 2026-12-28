@@ -14,6 +14,7 @@ from .classify import classify
 from .config import build_system, load_config
 from .events import EventLog
 from .memory import Memory
+from .read_tool import MAX_REQUESTS, SYSTEM, requested_file, run_request
 from .workspace_read import cmd_read_text
 
 
@@ -85,6 +86,23 @@ def cmd_run(args):
 HISTORY_CHARS = 8000  # ponytail: newest turns by size; no summarising or saved sessions yet
 
 
+def _ask(s, line, prompt, allow_read):
+    """One answer to one user message, serving approved read_text requests if enabled."""
+    base = classify(line)
+    for used in range(MAX_REQUESTS + 1):
+        task = replace(base, context_tokens=max(base.context_tokens, len(prompt) // 3))
+        r = s.executor.call(task, prompt, SYSTEM if allow_read else "", label="chat",
+                            meta={"read_text": True} if allow_read else None)
+        name = requested_file(r.text) if allow_read and r.ok else None
+        if name is None:
+            return r
+        if used == MAX_REQUESTS:
+            return replace(r, ok=False, error="too many tool requests for one message")
+        result = run_request(name)
+        prompt = prompt.removesuffix("\nAssistant:") + (
+            f"\nAssistant: {r.text.strip()}\nTool result (read_text): {result}\nAssistant:")
+
+
 def cmd_chat(args):
     """Interactive conversation. History lives only in this process; notes persist on request."""
     s = _load(args)
@@ -112,9 +130,7 @@ def cmd_chat(args):
             prompt = mem.prompt_block() + prompt
         except (ValueError, OSError) as e:
             print(f"memory not used: {e}", file=sys.stderr)
-        task = classify(line)
-        task = replace(task, context_tokens=max(task.context_tokens, len(prompt) // 3))
-        r = s.executor.call(task, prompt, label="chat")
+        r = _ask(s, line, prompt, args.allow_read_text)
         if r.ok:
             history.append(f"Assistant: {r.text}")
             print(f"[{r.model_id}] {r.text}")
@@ -150,6 +166,8 @@ def main(argv=None) -> int:
         p.add_argument("--kind"); p.add_argument("--complexity", type=float); p.add_argument("--importance", type=float)
         p.set_defaults(fn=fn)
     p = sub.add_parser("chat", help="interactive conversation"); p.set_defaults(fn=cmd_chat)
+    p.add_argument("--allow-read-text", action="store_true",
+                   help="let the model ask to read workspace-text/*.txt; you approve each read")
     p = sub.add_parser("memory", help="list, add or forget lasting notes used by chat")
     p.add_argument("action", nargs="?", choices=("list", "add", "forget"), default="list")
     p.add_argument("value", nargs="*"); p.set_defaults(fn=cmd_memory)

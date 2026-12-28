@@ -2,7 +2,7 @@
 
 Provider-independent model routing and collaborating specialist agents. Python standard library only; no network calls unless you configure a provider.
 
-**Status: v0.2.1, early MVP / alpha. The API and config format may change.** 87 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
+**Status: v0.2.1, early MVP / alpha. The API and config format may change.** 99 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
 
 Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified-runs): a cross-family collaboration run, a 5-task benchmark and a live failover/cooldown run. They show the machinery works end to end; they do **not** show that one model is better than another.
 
@@ -33,7 +33,8 @@ What exists today is the list under "What it does" above. Everything else (deskt
 | Conversation (history ends with the session) | `chat` | 0.2.1 |
 | Usage report | `report` | 0.2.1 |
 | Notes you choose to keep | `memory`, `/remember` | unreleased |
-| Approved preview of one local text file | `read-text` | unreleased; not callable by models |
+| Approved preview of one local text file | `read-text` | unreleased |
+| Let the model ask to read one of those files | `chat --allow-read-text` | unreleased; off by default, you approve each read |
 
 ## Install and try
 No API key needed. From a checkout of this repository, in an activated virtual environment (Python 3.10+):
@@ -69,7 +70,16 @@ From a trusted **local** working directory, create `workspace-text/` and put a n
 odinson-switchwright read-text note.txt
 ```
 
-Type `yes` to approve that one read. A blank answer, `no`, or redirected terminal streams deny it. The command accepts only simple `.txt` filenames directly inside `workspace-text/` (no paths or links), up to 4,096 bytes. It prints an escaped JSON string to the terminal; it does not load config, write files, run commands, or send any data to a model. To discuss the text, review it and deliberately paste what you want to share into `chat`; that sends the pasted text to your configured provider. The reader is not available to models or automatic workflows. Use it only in a workspace you control, not a shared or network-mounted directory.
+Type `yes` to approve that one read. A blank answer, `no`, or redirected terminal streams deny it. The command accepts only simple `.txt` filenames directly inside `workspace-text/` (no paths or links), up to 4,096 bytes. It prints an escaped JSON string to the terminal; it does not load config, write files, run commands, or send any data to a model. To discuss the text, review it and deliberately paste what you want to share into `chat`; that sends the pasted text to your configured provider. `run` and `collab` cannot use the reader. Use it only in a workspace you control, not a shared or network-mounted directory.
+
+### Letting the model ask (unreleased, off by default)
+```text
+odinson-switchwright chat --allow-read-text
+you> read note.txt
+```
+The model can ask for a file; you see which one and answer `yes` or `no` each time. A `yes` **sends the file's content to your model provider** (possibly a different one if a fallback happens). The same filename, size and link limits apply, redirected input is always refused, and one message can trigger at most 3 requests. The content is not kept in chat history, but the model's reply, which may quote it, is. A file can contain text that tries to steer the model, so read replies critically.
+
+The request is a plain-text JSON reply, not a provider's native tool API, so a model that adds other words around it will not trigger a read. It has only been tested with the built-in mock model (which asks when you type `read <name>.txt`), not with any real model.
 
 ## Memory
 ```
@@ -95,8 +105,8 @@ Providers: `openai_compat`, `anthropic`, `ollama`, `command` (wrap any CLI), `mo
 - macOS is untested. It is a library and CLI, not a full assistant: see [how it compares](docs/COMPARISON.md).
 - Model strength numbers in the config are your estimates; automatic calibration from outcomes is not built yet.
 - Usage allowances are supplied by you (or a script); there is no automatic provider usage scraping.
-- No streaming, tool-calling loop, web UI, voice, scheduler or messaging channels.
-- `read-text` is a local preview for you. Models cannot call it, and nothing it reads is sent anywhere.
+- No streaming, web UI, voice, scheduler or messaging channels. The only tool is the opt-in file read; no native provider tool APIs.
+- The `read-text` command is a local preview that sends nothing. Only `chat --allow-read-text` can send file content to a model, after your `yes`.
 - `chat` history is not saved. Memory holds only notes you add, as unencrypted text.
 
 Renamed from PersonalAI in 0.2.0: import `odinson_switchwright`, and the data directory is now `.odinson-switchwright/` (move an old `.personalai/` there to keep its records).

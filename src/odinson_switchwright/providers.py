@@ -291,8 +291,20 @@ class MockProvider(Provider):
             time.sleep(self.delay)
         if self.failures:
             raise self.failures.pop(0)
-        text = self.handler(req) if self.handler else f"[mock:{req.model}] {req.prompt[:60]}"
+        text = self.handler(req) if self.handler else self._default(req)
         return Response(text, req.model, len(req.prompt) // 4, len(text) // 4, 0.001)
+
+    @staticmethod
+    def _default(req: Request) -> str:
+        """Echo the prompt. With read_text on, a message "read x.txt" demonstrates the tool offline."""
+        if req.meta.get("read_text"):
+            done = re.search(r"\nTool result \(read_text\): (.*)\nAssistant:\Z", req.prompt)
+            if done:
+                return f"[mock:{req.model}] read_text returned: {done.group(1)[:200]}"
+            ask = re.search(r"(?:\A|\n|User: )read (\S+)(?:\nAssistant:)?\Z", req.prompt)
+            if ask:
+                return json.dumps({"tool": "read_text", "filename": ask.group(1)})
+        return f"[mock:{req.model}] {req.prompt[:60]}"
 
 
 def build_provider(name: str, cfg: dict) -> Provider:

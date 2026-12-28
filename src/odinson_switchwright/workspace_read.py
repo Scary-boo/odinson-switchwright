@@ -1,4 +1,4 @@
-"""One explicitly approved local text read; no config, providers, or tool loop."""
+"""One explicitly approved, bounded local text read. Never reads without a fresh yes."""
 from __future__ import annotations
 
 import json
@@ -70,29 +70,33 @@ def _read(root, path):
     return text
 
 
-def cmd_read_text(args):
-    if not _NAME.fullmatch(args.filename) or _DEVICE.fullmatch(args.filename):
-        print("read-text: use a simple .txt filename inside workspace-text/", file=sys.stderr)
-        return 1
+def read_with_approval(filename, notice):
+    """Return the file's text after an interactive yes; raise ValueError with a safe reason."""
+    if not _NAME.fullmatch(filename) or _DEVICE.fullmatch(filename):
+        raise ValueError("use a simple .txt filename inside workspace-text/")
+    approved = False
     if all(stream and stream.isatty() for stream in (sys.stdin, sys.stdout, sys.stderr)):
         root = Path.cwd() / "workspace-text"
-        path = root / args.filename
-        print(f"Read {str(path)!a} locally (nothing sent to a model)? [y/N] ", end="", file=sys.stderr, flush=True)
+        path = root / filename
+        print(f"{notice.format(path=ascii(str(path)))} [y/N] ", end="", file=sys.stderr, flush=True)
         try:
             approved = sys.stdin.readline(16).strip().lower() in {"y", "yes"}
         except (OSError, KeyboardInterrupt):
-            approved = False
-        if approved:
-            try:
-                print(json.dumps(_read(root, path)))
-                return 0
-            except FileNotFoundError:
-                detail = "workspace or file not found"
-            except OSError:
-                detail = "could not read the file"
-            except ValueError as exc:
-                detail = str(exc)
-            print(f"read-text: {detail}", file=sys.stderr)
-            return 1
-    print("read-text: not approved (an interactive yes is required)", file=sys.stderr)
-    return 1
+            pass
+    if not approved:
+        raise ValueError("not approved (an interactive yes is required)")
+    try:
+        return _read(root, path)
+    except FileNotFoundError:
+        raise ValueError("workspace or file not found") from None
+    except OSError:
+        raise ValueError("could not read the file") from None
+
+
+def cmd_read_text(args):
+    try:
+        print(json.dumps(read_with_approval(args.filename, "Read {path} locally (nothing sent to a model)?")))
+    except ValueError as exc:
+        print(f"read-text: {exc}", file=sys.stderr)
+        return 1
+    return 0
