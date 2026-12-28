@@ -2,7 +2,7 @@
 
 Provider-independent model routing and collaborating specialist agents. Python standard library only; no network calls unless you configure a provider.
 
-**Status: v0.2.1, early MVP / alpha. The API and config format may change.** 99 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
+**Status: v0.2.1, early MVP / alpha. The API and config format may change.** 103 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
 
 Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified-runs): a cross-family collaboration run, a 5-task benchmark and a live failover/cooldown run. They show the machinery works end to end; they do **not** show that one model is better than another.
 
@@ -79,7 +79,15 @@ you> read note.txt
 ```
 The model can ask for a file; you see which one and answer `yes` or `no` each time. A `yes` **sends the file's content to your model provider** (possibly a different one if a fallback happens). The same filename, size and link limits apply, redirected input is always refused, and one message can trigger at most 3 requests. The content is not kept in chat history, but the model's reply, which may quote it, is. A file can contain text that tries to steer the model, so read replies critically.
 
-The request is a plain-text JSON reply, not a provider's native tool API, so a model that adds other words around it will not trigger a read. It has only been tested with the built-in mock model (which asks when you type `read <name>.txt`), not with any real model.
+The request is a plain-text JSON reply, not a provider's native tool API, so a model that adds other words around it will not trigger a read. The built-in mock model asks when you type `read <name>.txt`. It has had one short manual check with a real local model (`qwen2.5-coder:7b` through Ollama, `examples/ollama.json`), which is not a reliability measurement; no cloud model has been tried.
+
+## Failover demo (unreleased)
+`examples/nebius-failover.json` lists a primary provider that is deliberately unreachable (an **injected** failure, port 9 on your own machine) and [Nebius Token Factory](https://docs.tokenfactory.nebius.com/) second.
+```text
+export NEBIUS_API_KEY=...          # PowerShell: $env:NEBIUS_API_KEY="..."
+odinson-switchwright --config examples/nebius-failover.json run "say hello"
+```
+The `attempts` list shows `primary-down: unavailable` and then the Nebius result. This calls a paid service, although Nebius may give free credits; check its current pricing. The path is tested against a local fake server only, **not yet against Nebius**.
 
 ## Memory
 ```

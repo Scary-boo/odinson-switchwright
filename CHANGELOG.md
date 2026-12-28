@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Examples: `ollama.json` (local model) and `nebius-failover.json` (injected primary failure, then Nebius; not yet run against Nebius).
+- The file-read instructions no longer contain a sample filename that a small local model copied.
 - New: `chat --allow-read-text` lets the model ask to read one `workspace-text` file; off by default, approved per read, at most 3 requests per message. Tested with the mock model only.
 - New: `read-text` previews one bounded local workspace file after interactive approval. It does not call a provider or expose a tool to models.
 - New: lasting memory. `memory add|list|forget`, and `/remember`, `/memory`, `/forget` in `chat`. Plain text file, written only on request.

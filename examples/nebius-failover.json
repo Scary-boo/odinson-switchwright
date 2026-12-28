@@ -1,0 +1,39 @@
+{
+  "project": "failover-demo",
+  "providers": {
+    "primary": {
+      "type": "openai_compat",
+      "base_url": "http://127.0.0.1:9/v1"
+    },
+    "nebius": {
+      "type": "openai_compat",
+      "base_url": "https://api.tokenfactory.nebius.com/v1",
+      "api_key_env": "NEBIUS_API_KEY"
+    }
+  },
+  "models": [
+    {
+      "id": "primary-down",
+      "provider": "primary",
+      "model": "unreachable",
+      "family": "demo",
+      "strengths": {
+        "general": 0.99
+      },
+      "billing": "subscription"
+    },
+    {
+      "id": "nebius-llama",
+      "provider": "nebius",
+      "model": "meta-llama/Llama-3.3-70B-Instruct",
+      "family": "llama",
+      "strengths": {
+        "general": 0.8
+      },
+      "billing": "subscription"
+    }
+  ],
+  "policy": {
+    "allow_metered": false
+  }
+}

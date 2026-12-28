@@ -1,0 +1,24 @@
+{
+  "project": "local",
+  "providers": {
+    "local": {
+      "type": "ollama",
+      "base_url": "http://127.0.0.1:11434",
+      "num_ctx": 8192
+    }
+  },
+  "models": [
+    {
+      "id": "local-small",
+      "provider": "local",
+      "model": "qwen2.5-coder:7b",
+      "family": "qwen",
+      "strengths": {
+        "general": 0.7
+      },
+      "context": 8192,
+      "billing": "free",
+      "local": true
+    }
+  ]
+}
