@@ -52,6 +52,36 @@ def cmd_run(args):
     return 0 if r.ok else 1
 
 
+HISTORY_CHARS = 8000  # ponytail: newest turns by size; no summarising or saved sessions yet
+
+
+def cmd_chat(args):
+    """Interactive conversation; history lives only in this process."""
+    s = _load(args)
+    history = []
+    print("Type /exit to quit.", file=sys.stderr)
+    while True:
+        try:
+            line = input("you> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            return 0
+        if line in ("/exit", "/quit"):
+            return 0
+        if not line:
+            continue
+        history.append(f"User: {line}")
+        while len(history) > 1 and sum(map(len, history)) > HISTORY_CHARS:
+            history.pop(0)
+        prompt = "\n".join(history) + "\nAssistant:" if len(history) > 1 else line
+        r = s.executor.call(classify(line), prompt, label="chat")
+        if r.ok:
+            history.append(f"Assistant: {r.text}")
+            print(f"[{r.model_id}] {r.text}")
+        else:
+            history.pop()
+            print(f"error: {r.error}", file=sys.stderr)
+
+
 def cmd_collab(args):
     s = _load(args)
     r = s.orchestrator.collaborate(args.goal, args.author, args.reviewer, args.coordinator, kind=args.kind)
@@ -78,6 +108,7 @@ def main(argv=None) -> int:
         p.add_argument("task")
         p.add_argument("--kind"); p.add_argument("--complexity", type=float); p.add_argument("--importance", type=float)
         p.set_defaults(fn=fn)
+    p = sub.add_parser("chat", help="interactive conversation"); p.set_defaults(fn=cmd_chat)
     p = sub.add_parser("collab")
     p.add_argument("goal"); p.add_argument("--author", required=True); p.add_argument("--reviewer", required=True)
     p.add_argument("--coordinator"); p.add_argument("--kind", default="general")

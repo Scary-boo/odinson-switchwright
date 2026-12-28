@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.1
+- New: `chat`, an interactive conversation with in-session history (not saved between sessions).
+
 ## 0.2.0
 - **Renamed** PersonalAI to Odinson Switchwright (breaking): package and command `odinson-switchwright`, import `odinson_switchwright`, data directory `.odinson-switchwright/`, default config `odinson-switchwright.json`, environment variable `ODINSON_SWITCHWRIGHT_BUSY`.
 - New: `init` writes an offline starter config; `--version`; a missing config prints a hint instead of a traceback.

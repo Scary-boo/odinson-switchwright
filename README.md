@@ -2,7 +2,7 @@
 
 Provider-independent model routing and collaborating specialist agents. Python standard library only; no network calls unless you configure a provider.
 
-**Status: v0.2.0, early MVP / alpha. The API and config format may change.** 57 automated tests (mock provider) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
+**Status: v0.2.1, early MVP / alpha. The API and config format may change.** 58 automated tests (mock provider) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
 
 Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified-runs): a cross-family collaboration run, a 5-task benchmark and a live failover/cooldown run. They show the machinery works end to end; they do **not** show that one model is better than another.
 
@@ -30,6 +30,7 @@ What exists today is the list under "What it does" above. Everything else (deskt
 pip install git+https://github.com/Scary-boo/odinson-switchwright
 odinson-switchwright init          # writes an offline starter config (mock model)
 odinson-switchwright route "design a migration plan" --importance 0.8
+odinson-switchwright chat          # conversation; history lasts for the session
 ```
 Then edit `odinson-switchwright.json` to add real providers; see `examples/`. For development: `pip install -e .[dev]` and `pytest`.
 Providers: `openai_compat`, `anthropic`, `ollama`, `command` (wrap any CLI), `mock`. API keys are read from environment variables named in the config, never stored.
