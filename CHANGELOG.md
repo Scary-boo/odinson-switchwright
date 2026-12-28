@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
+- New: `check` asks each provider for its model list, so a retired model is found before a run. No tokens used.
+- New: `review --out name.html` writes a self-contained report that highlights each quote in its source file.
+- `review` accepts larger files: 16 KB each, 24 KB in total (other file reads stay at 4 KB).
 - `chat` prints a `switch:` line when a model fails and another is tried.
 - `review` reads 1–5 individually approved workspace files, runs a multi-agent review, and checks quoted evidence against the approved files. It can save a Markdown report.
 - New `demo/` shows evidence review of three synthetic incident files, with Nebius and local rehearsal configs.

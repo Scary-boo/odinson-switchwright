@@ -42,7 +42,7 @@ def _check_drive(cwd):
             raise ValueError("a local disk workspace is required")
 
 
-def _read(root, path):
+def _read(root, path, max_bytes=MAX_BYTES):
     _check_drive(root.parent)
     # Skip the volume root, but reject reparse points/symlinks in the rest of the path.
     parents = [p for p in reversed(root.parents) if p != p.parent] + [root]
@@ -56,11 +56,11 @@ def _read(root, path):
                 or any(not os.path.samestat(old, _directory(p)) for old, p in zip(workspace, parents))
                 or not os.path.samestat(opened, _file(path.lstat()))):
             raise ValueError("workspace or file changed before reading")
-        if opened.st_size > MAX_BYTES:
-            raise ValueError(f"file exceeds {MAX_BYTES} bytes")
-        raw = fh.read(MAX_BYTES + 1)
-    if len(raw) > MAX_BYTES:
-        raise ValueError(f"file exceeds {MAX_BYTES} bytes")
+        if opened.st_size > max_bytes:
+            raise ValueError(f"file exceeds {max_bytes} bytes")
+        raw = fh.read(max_bytes + 1)
+    if len(raw) > max_bytes:
+        raise ValueError(f"file exceeds {max_bytes} bytes")
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeError as exc:
@@ -70,7 +70,7 @@ def _read(root, path):
     return text, raw
 
 
-def read_with_approval(filename, notice, *, with_bytes=False):
+def read_with_approval(filename, notice, *, with_bytes=False, max_bytes=MAX_BYTES):
     """Return approved text (optionally with the original bytes), or raise a safe ValueError."""
     if not _NAME.fullmatch(filename) or _DEVICE.fullmatch(filename):
         raise ValueError("use a simple .txt filename inside workspace-text/")
@@ -88,7 +88,7 @@ def read_with_approval(filename, notice, *, with_bytes=False):
     if not approved:
         raise ValueError("not approved (an interactive yes is required)")
     try:
-        text, raw = _read(root, path)
+        text, raw = _read(root, path, max_bytes)
         return (text, raw) if with_bytes else text
     except FileNotFoundError:
         raise ValueError("workspace or file not found") from None

@@ -17,6 +17,7 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 DEMO = EXAMPLES.parent / "demo"
 QWEN = "Qwen/Qwen3-30B-A3B-Instruct-2507"
 GPT_OSS = "openai/gpt-oss-120b"
+NEMOTRON = "nvidia/Nemotron-3.5-Super-VL"
 QUOTE = "Deploy 41: pool_size=5, request_timeout_ms=1500"
 KEY = "synthetic-key"
 
@@ -132,9 +133,9 @@ def test_review_demo_different_families_progress_and_report(demo_review, tmp_pat
     assert err.count("send its content to the model provider(s)") == 3
     assert "switch: primary-down unavailable -> nebius-qwen" in err
     assert "proposal: analyst / nebius-qwen" in err
-    assert "review: skeptic / nebius-gpt-oss" in err
+    assert "review: skeptic / nebius-nemotron" in err
     assert "reconcile: lead / nebius-qwen" in err
-    assert [req["model"] for req, _ in seen] == ["unreachable", QWEN, GPT_OSS, QWEN]
+    assert [req["model"] for req, _ in seen] == ["unreachable", QWEN, NEMOTRON, QWEN]
     assert all(auth == f"Bearer {KEY}" for _, auth in seen[1:])
     for req, _ in seen:
         prompt = req["messages"][-1]["content"]
@@ -148,7 +149,7 @@ def test_review_demo_different_families_progress_and_report(demo_review, tmp_pat
         raw = (tmp_path / "workspace-text" / filename).read_bytes()
         assert f"{filename}: {len(raw)} bytes, SHA-256 `{hashlib.sha256(raw).hexdigest()}`" in report
     for expected in ("What caused the incident?", "Timing fits.", "Verdict: APPROVE", "DECISION:",
-                     "switch: primary-down unavailable", "| VERIFIED |", GPT_OSS):
+                     "switch: primary-down unavailable", "| VERIFIED |", NEMOTRON):
         assert expected in report
     assert KEY not in report and "[REDACTED]" in report
     seen.clear()
@@ -194,9 +195,9 @@ def test_review_reasoning_only_response_falls_back(demo_review, content):
     run, server, seen = demo_review
     set_demo_reply(server, f'EVIDENCE config.txt: "{QUOTE}"')
     reply = server.reply
-    server.reply = lambda req: {"reasoning_content": "not a final answer", **content} if req["model"] == GPT_OSS else reply(req)
+    server.reply = lambda req: {"reasoning_content": "not a final answer", **content} if req["model"] == NEMOTRON else reply(req)
     rc, out, err = run("yes\nyes\nyes\n")
     assert rc == 0 and "VERIFIED" in out
-    assert sum(req["model"] == GPT_OSS for req, _ in seen) == 1
-    assert "switch: nebius-gpt-oss empty_response" in err
-    assert "The reviewer could not run on a different model family." in err
+    assert [req["model"] for req, _ in seen].count(NEMOTRON) == 1
+    assert "switch: nebius-nemotron empty_response -> nebius-gpt-oss" in err
+    assert "review: skeptic / nebius-gpt-oss" in err

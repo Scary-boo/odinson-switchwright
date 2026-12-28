@@ -2,7 +2,7 @@
 
 Provider-independent model routing and collaborating specialist agents. Python standard library only; no network calls unless you configure a provider.
 
-**Status: v0.2.1, early MVP / alpha. The API and config format may change.** 122 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
+**Status: v0.3.0, early MVP / alpha. The API and config format may change.** 126 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
 
 Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified-runs): a cross-family collaboration run, a 5-task benchmark and a live failover/cooldown run. They show the machinery works end to end; they do **not** show that one model is better than another.
 
@@ -32,10 +32,11 @@ What exists today is the list under "What it does" above. Everything else (deskt
 | One-off task, or multi-agent collaboration | `run`, `collab` | 0.2.1 |
 | Conversation (history ends with the session) | `chat` | 0.2.1 |
 | Usage report | `report` | 0.2.1 |
-| Notes you choose to keep | `memory`, `/remember` | unreleased |
-| Approved preview of one local text file | `read-text` | unreleased |
-| Let the model ask to read one of those files | `chat --allow-read-text` | unreleased; off by default, you approve each read |
-| Review approved files and verify quoted evidence | `review` | unreleased |
+| Check configured models are reachable and listed (no tokens) | `check` | 0.3.0 |
+| Notes you choose to keep | `memory`, `/remember` | 0.3.0 |
+| Approved preview of one local text file | `read-text` | 0.3.0 |
+| Let the model ask to read one of those files | `chat --allow-read-text` | 0.3.0; off by default, you approve each read |
+| Review approved files and verify quoted evidence | `review` | 0.3.0 |
 
 ## Install and try
 No API key needed. From a checkout of this repository, in an activated virtual environment (Python 3.10+):
@@ -61,9 +62,7 @@ odinson-switchwright chat
 ```
 To talk to a real model, edit `providers` and `models` in `odinson-switchwright.json`; `examples/` shows the format. Run commands from the same folder so they find the config and data. For development: `pip install -e .[dev]` and `pytest`.
 
-## Preview a workspace text file (unreleased)
-
-This command is not in the public release yet. To try it, install from a checkout that contains it (see "Install and try").
+## Preview a workspace text file
 
 From a trusted **local** working directory, create `workspace-text/` and put a non-sensitive UTF-8 file named `note.txt` inside it. In an interactive terminal, run:
 
@@ -73,7 +72,7 @@ odinson-switchwright read-text note.txt
 
 Type `yes` to approve that one read. A blank answer, `no`, or redirected terminal streams deny it. The command accepts only simple `.txt` filenames directly inside `workspace-text/` (no paths or links), up to 4,096 bytes. It prints an escaped JSON string to the terminal; it does not load config, write files, run commands, or send any data to a model. To discuss the text, review it and deliberately paste what you want to share into `chat`; that sends the pasted text to your configured provider. `run` and `collab` cannot use the reader. Use it only in a workspace you control, not a shared or network-mounted directory.
 
-### Letting the model ask (unreleased, off by default)
+### Letting the model ask (off by default)
 ```text
 odinson-switchwright chat --allow-read-text
 you> read note.txt
@@ -82,15 +81,19 @@ The model can ask for a file; you see which one and answer `yes` or `no` each ti
 
 The request is a plain-text JSON reply, not a provider's native tool API, so a model that adds other words around it will not trigger a read. The built-in mock model asks when you type `read <name>.txt`. It has had one short manual check with a real local model (`qwen2.5-coder:7b` through Ollama, `examples/ollama.json`), which is not a reliability measurement; no cloud model has been tried.
 
-## Failover demo (unreleased)
+## Evidence review
+```text
+odinson-switchwright review "What caused the incident?" --file incident.txt --file config.txt --out report.html
+```
+Each file in `workspace-text/` needs its own `yes`, and its content then goes to your model provider(s). One model proposes, a second reviews (a different family when one is available) and a coordinator reconciles. Plain code then checks that every quoted line really exists in the approved file. That proves the quote exists, **not** that the conclusion is right. The HTML report highlights each quote in its source. A walk-through with synthetic data is in [demo/](demo/README.md).
+
+## Failover example
 `examples/nebius-failover.json` lists a primary provider that is deliberately unreachable (an **injected** failure, port 9 on your own machine) and [Nebius Token Factory](https://docs.tokenfactory.nebius.com/) second.
 ```text
 export NEBIUS_API_KEY=...          # PowerShell: $env:NEBIUS_API_KEY="..."
 odinson-switchwright --config examples/nebius-failover.json run "say hello"
 ```
 The `attempts` list shows `primary-down: unavailable` and then the Nebius result. This calls a paid service, although Nebius may give free credits; check its current pricing. The path is tested against a local fake server only, **not yet against Nebius**.
-
-A guided version with a synthetic incident note is in [demo/](demo/README.md).
 
 ## Memory
 ```

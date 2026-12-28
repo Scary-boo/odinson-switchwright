@@ -9,7 +9,7 @@
     "local": {
       "type": "ollama",
       "base_url": "http://127.0.0.1:11434",
-      "num_ctx": 8192
+      "num_ctx": 16384
     }
   },
   "models": [
@@ -31,15 +31,27 @@
       "strengths": {
         "general": 0.7
       },
-      "context": 8192,
+      "context": 16384,
       "billing": "free",
       "local": true
     }
   ],
   "agents": [
-    {"name": "analyst", "role": "incident analyst", "system": "Give a concise answer grounded in the approved files. Cite exact source text."},
-    {"name": "skeptic", "role": "independent reviewer", "system": "Check the timing and each citation. Challenge unsupported inferences."},
-    {"name": "lead", "role": "incident lead", "system": "Give a concise final answer and keep exact evidence lines for the claims you retain."}
+    {
+      "name": "analyst",
+      "role": "incident analyst",
+      "system": "Give a concise answer grounded in the approved files. Cite exact source text."
+    },
+    {
+      "name": "skeptic",
+      "role": "independent reviewer",
+      "system": "Check the timing and each citation. Challenge unsupported inferences."
+    },
+    {
+      "name": "lead",
+      "role": "incident lead",
+      "system": "Give a concise final answer and keep exact evidence lines for the claims you retain."
+    }
   ],
   "policy": {
     "allow_metered": false

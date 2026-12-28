@@ -15,6 +15,7 @@ from .config import build_system, load_config
 from .events import EventLog
 from .memory import Memory
 from .read_tool import MAX_REQUESTS, SYSTEM, requested_file, run_request
+from .check import cmd_check
 from .review import cmd_review
 from .workspace_read import cmd_read_text
 
@@ -191,6 +192,8 @@ def main(argv=None) -> int:
     p.add_argument("--coordinator", default="lead"); p.add_argument("--out", type=Path)
     p.add_argument("--force", action="store_true"); p.set_defaults(fn=cmd_review)
     p = sub.add_parser("report"); p.set_defaults(fn=cmd_report)
+    p = sub.add_parser("check", help="see whether configured models are reachable and listed (no tokens used)")
+    p.set_defaults(fn=cmd_check)
     p = sub.add_parser("init", help="write an offline starter config"); p.set_defaults(fn=cmd_init)
     p = sub.add_parser("read-text", help="approve and preview one local workspace text file")
     p.add_argument("filename")

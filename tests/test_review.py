@@ -28,3 +28,9 @@ def test_evidence_matches_only_exact_quotes_from_the_named_source():
 def test_decorated_evidence_lines_are_not_skipped(line):
     rows = _evidence(line, {"a.txt": "the real content"})
     assert [r[2] for r in rows] == ["NOT FOUND"]
+
+
+def test_inline_citations_are_checked_one_by_one():
+    rows = _evidence('See (EVIDENCE a.txt: "the real content") but (EVIDENCE a.txt: "made up words").',
+                     {"a.txt": "the real content"})
+    assert [(r[1], r[2]) for r in rows] == [("the real content", "VERIFIED"), ("made up words", "NOT FOUND")]

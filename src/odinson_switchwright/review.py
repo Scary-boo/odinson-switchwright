@@ -11,11 +11,13 @@ from textwrap import indent
 from .approvals import console_ask
 from .collab import fence
 from .config import build_system, load_config
+from .html_report import render
 from .workspace_read import read_with_approval
 
 EVIDENCE = re.compile(r'EVIDENCE ([^:\s]+): "(.*)"')
 LIMITATION = "Verification proves the quote exists in the approved file, not that the conclusion is right."
 NO_EVIDENCE = "No EVIDENCE lines found."
+MAX_FILE, MAX_TOTAL = 16384, 24576
 
 
 def _evidence(final, sources):
@@ -26,10 +28,12 @@ def _evidence(final, sources):
         if not re.search(r"EVIDENCE [^\s:]+:", line):
             continue
         m = EVIDENCE.fullmatch(line)
-        name, quote = m.groups() if m else ("", line)
-        quote = quote.strip()
-        found = sum(not c.isspace() for c in quote) >= 8 and quote in sources.get(name, "").replace("\r\n", "\n")
-        rows.append((name, quote, "VERIFIED" if found else "NOT FOUND"))
+        # A citation inside a sentence is checked on its own; anything unparsable stays NOT FOUND.
+        cited = [m.groups()] if m else re.findall(r'EVIDENCE ([^\s:]+): "(.+?)"(?=[\s).,;`]|$)', line)
+        for name, quote in cited or [("", line)]:
+            quote = quote.strip()
+            found = sum(not c.isspace() for c in quote) >= 8 and quote in sources.get(name, "").replace("\r\n", "\n")
+            rows.append((name, quote, "VERIFIED" if found else "NOT FOUND"))
     return rows
 
 
@@ -100,7 +104,9 @@ def cmd_review(args):
         sources, files = {}, []
         for name in args.file:
             text, raw = read_with_approval(name, "Read {path} and send its content to the model provider(s)?",
-                                           with_bytes=True)
+                                           with_bytes=True, max_bytes=MAX_FILE)
+            if sum(size for _, size, _ in files) + len(raw) > MAX_TOTAL:
+                raise ValueError(f"approved files exceed {MAX_TOTAL} bytes in total")
             sources[name] = text
             files.append((name, len(raw), hashlib.sha256(raw).hexdigest()))
 
@@ -141,7 +147,13 @@ def cmd_review(args):
         if not rows:
             print(NO_EVIDENCE)
         if args.out is not None:
-            report = _report(args.question, files, result, review, notices, rows, _redactor(cfg))
+            if args.out.suffix.lower() in (".html", ".htm"):
+                steps = [line for s in result.steps for line in (_step_text(s), *_switches(s))]
+                report = render(args.question, sources, steps, result.review_verdict,
+                                review.text if review.ok else "No review obtained.", notices, result.final,
+                                rows, LIMITATION, _redactor(cfg))
+            else:
+                report = _report(args.question, files, result, review, notices, rows, _redactor(cfg))
             with args.out.open("w" if args.force else "x", encoding="utf-8", newline="\n") as fh:
                 fh.write(report)
         return 0 if rows and all(status == "VERIFIED" for _, _, status in rows) else 2

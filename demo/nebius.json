@@ -33,21 +33,43 @@
       "billing": "subscription"
     },
     {
+      "id": "nebius-nemotron",
+      "provider": "nebius",
+      "model": "nvidia/Nemotron-3.5-Super-VL",
+      "family": "nemotron",
+      "strengths": {
+        "general": 0.75,
+        "review": 0.95
+      },
+      "billing": "subscription"
+    },
+    {
       "id": "nebius-gpt-oss",
       "provider": "nebius",
       "model": "openai/gpt-oss-120b",
       "family": "openai",
       "strengths": {
-        "general": 0.8,
-        "review": 0.9
+        "general": 0.8
       },
       "billing": "subscription"
     }
   ],
   "agents": [
-    {"name": "analyst", "role": "incident analyst", "system": "Give a concise answer grounded in the approved files. Cite exact source text."},
-    {"name": "skeptic", "role": "independent reviewer", "system": "Check the timing and each citation. Challenge unsupported inferences."},
-    {"name": "lead", "role": "incident lead", "system": "Give a concise final answer and keep exact evidence lines for the claims you retain."}
+    {
+      "name": "analyst",
+      "role": "incident analyst",
+      "system": "Give a concise answer grounded in the approved files. Cite exact source text."
+    },
+    {
+      "name": "skeptic",
+      "role": "independent reviewer",
+      "system": "Check the timing and each citation. Challenge unsupported inferences."
+    },
+    {
+      "name": "lead",
+      "role": "incident lead",
+      "system": "Give a concise final answer and keep exact evidence lines for the claims you retain."
+    }
   ],
   "policy": {
     "allow_metered": false
