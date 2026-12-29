@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- `review` retries once when the code check rejects a quote or finds none, telling the model which lines failed. The retry replaces the answer only if every quote passes, and the rejected quotes stay in the report.
+
 ## 0.3.1
 - Fix: `review` failed after `init` with `unknown agent` once you had already approved the files; built-in agents are now used when a config names none.
 - Fix: config mistakes and unknown agent names print one line instead of a traceback.

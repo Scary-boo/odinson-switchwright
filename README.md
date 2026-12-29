@@ -2,7 +2,7 @@
 
 Provider-independent model routing and collaborating specialist agents. Python standard library only; no network calls unless you configure a provider.
 
-**Status: v0.3.1, early MVP / alpha. The API and config format may change.** 139 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Developed on Windows 11; `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
+**Status: v0.3.1, early MVP / alpha. The API and config format may change.** 142 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Developed on Windows 11; `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
 
 Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified-runs): a cross-family collaboration run, a 5-task benchmark and a live failover/cooldown run. They show the machinery works end to end; they do **not** show that one model is better than another.
 
@@ -13,6 +13,9 @@ Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified
 - **Safety:** an approval gate (deny by default) is enforced for metered spend; other action classes (publish, destructive, system) are defined in the gate for callers to use but are not yet enforced elsewhere in the library; a resource guard keeps local models off while a game or other heavy process runs; command providers never use a shell and start hidden on Windows; cooperative cancellation kills child processes.
 - **Usage honesty:** token counts a provider does not report are stored and shown as unknown (`null`), never as zero.
 - **Records:** every route, call, error, cooldown, help request, review and approval is a JSON line in `.odinson-switchwright/events.jsonl`; usage and context live in SQLite. These files are written to a `.odinson-switchwright/` directory under the directory you run the command from (it is created on first use and is git-ignored in this repo). Set `"data_dir"` in your config to put it somewhere else.
+
+## Review: check what a model says about your files
+Made for questions like "what broke?" over a few logs and configs. You approve each file, one model answers, another reviews, and plain code then looks up every quoted line in the file it names. A rejected quote triggers one retry; anything still unfound is marked in red in the HTML report. A found quote shows the text exists, not that the conclusion is right. Try the [incident demo](demo/README.md).
 
 ## Vision and goals
 Rather than relying on a single AI model for every task, Odinson Switchwright aims to coordinate multiple models and specialised agents by task complexity, cost, available resources and user preference, so individuals can configure an affordable, extensible personal AI ecosystem around their own needs.

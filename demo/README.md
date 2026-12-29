@@ -33,4 +33,8 @@ Answer `yes` for each file. Nothing is sent until all four are approved. Stderr 
 
 Stdout shows the final answer and which quotes were found. Exact matches verify that the quoted text exists, not that the conclusion is right. A verified quote can still support a wrong conclusion: in local rehearsals a small model missed the pool-size change and approved itself, and sometimes returned no evidence lines at all. The tool says which approved files have no verified quote. Model output can vary; a missing or altered quote yields exit 2. Open `report.html` in a browser: every found quote is highlighted in its source file, and missing quotes are red. Use a `.md` name for a Markdown report with source byte counts and hashes.
 
+If any quote is not found, or there are none, the tool makes one more call that names the rejected lines. The new answer is used only if every quote passes; it is not reviewed again, and the first rejected quotes stay in the report.
+
+In ten local rehearsals with `qwen2.5-coder:7b` ([record](../docs/verified-runs/quote-retry-local.md)), six passed first time, the retry rescued three of the other four, and one still failed.
+
 For a retake, delete `.demo-data` in `demo/` to reset routing history and the failed primary's 10-minute cooldown. Choose another report path or pass `--force` to replace `report.html`.

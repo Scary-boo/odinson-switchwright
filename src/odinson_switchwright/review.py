@@ -142,6 +142,24 @@ def cmd_review(args):
         for notice in notices:
             print(notice, file=sys.stderr)
         rows = _evidence(result.final, sources)
+        bad = [f'{name}: "{quote}"' if name else quote for name, quote, status in rows if status != "VERIFIED"]
+        if bad or not rows:
+            # One retry, told exactly what the code check rejected. It replaces the answer only if every quote holds.
+            problem = "Rejected:\n" + "\n".join(bad) if bad else "It contained no EVIDENCE lines."
+            ok, step = system.orchestrator.run_agent(
+                args.author, f"{goal}\n\nYour answer failed the automatic quote check.\n{fence('answer', result.final)}\n\n"
+                f"{fence('problem', problem)}\n\nRewrite the answer. Copy every quote exactly from a source, and drop "
+                "any claim you cannot quote.", step="repair", share_notes=False)
+            result.steps.append(step)
+            _progress(step)
+            retry = _evidence(step.text, sources) if ok else []
+            fixed = bool(retry) and all(status == "VERIFIED" for _, _, status in retry)
+            notices.append(f"The first answer failed the quote check ({'; '.join(bad) or 'no EVIDENCE lines'}). "
+                           + ("One retry passed it; the retried answer was not reviewed again." if fixed
+                              else "One retry did not pass either, so the first answer is shown."))
+            print(notices[-1], file=sys.stderr)
+            if fixed:
+                result.final, rows = step.text, retry
         # Real quotes can still miss the file that matters, so say which approved files were never quoted.
         unused = [n for n in sources if not any(name == n and status == "VERIFIED" for name, _, status in rows)]
         if unused:
