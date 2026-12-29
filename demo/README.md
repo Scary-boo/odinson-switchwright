@@ -29,7 +29,7 @@ This only asks each provider for its model list, so it uses no tokens. `primary-
 odinson-switchwright --config nebius.json review "What most likely caused the incident, and why is the earlier timeout change less likely?" --file incident.txt --file deploy.txt --file config.txt --file app.txt --out report.html
 ```
 
-Answer `yes` for each file. Nothing is sent until all four are approved. Stderr shows the injected failure and model switch, then the proposal, review, and reconciliation. The Nebius config has Qwen write the answer and NVIDIA Nemotron review it, with GPT-OSS as another fallback; the local config reports that its reviewer was not independent.
+Answer `yes` for each file. Nothing is sent until all four are approved. Stderr shows the injected failure and model switch, then the proposal, review, and reconciliation (skipped when an independent reviewer approves and every quote checks out). The Nebius config has Qwen write the answer and NVIDIA Nemotron review it, with GPT-OSS as another fallback; the local config reports that its reviewer was not independent.
 
 Stdout shows the final answer and which quotes were found. Exact matches verify that the quoted text exists, not that the conclusion is right. A verified quote can still support a wrong conclusion: in local rehearsals a small model missed the pool-size change and approved itself, and sometimes returned no evidence lines at all. The tool says which approved files have no verified quote. Model output can vary; a missing or altered quote yields exit 2. Open `report.html` in a browser: every found quote is highlighted in its source file, and missing quotes are red. Use a `.md` name for a Markdown report with source byte counts and hashes.
 

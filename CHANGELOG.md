@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.3.0
+- `review` uses fewer tokens: notes are no longer sent twice, and an independently approved answer whose quotes all check out skips the third call.
+- Fix: prompt size was estimated from word count only, so logs and code could be routed to a model with too little context.
 - New: `check` asks each provider for its model list, so a retired model is found before a run. No tokens used.
 - New: `review --out name.html` writes a self-contained report that highlights each quote in its source file.
 - `review` accepts larger files: 16 KB each, 24 KB in total (other file reads stay at 4 KB).

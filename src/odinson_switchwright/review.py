@@ -120,7 +120,12 @@ def cmd_review(args):
                 "Copy a single-line quote with at least 8 non-space characters; do not paraphrase. "
                 "Preserve these evidence lines in the final answer. Distinguish inference from fact. Check every source before concluding, and compare changed values.\n\n"
                 + "\n\n".join(fence(name, text) for name, text in sources.items()))
-        result = system.orchestrator.collaborate(goal, *agents, on_step=_progress,
+        def quotes_hold(text):
+            found = _evidence(text, sources)
+            return bool(found) and all(status == "VERIFIED" for _, _, status in found)
+
+        result = system.orchestrator.collaborate(goal, *agents, on_step=_progress, share_notes=False,
+                                                 accept=quotes_hold,
                                                  final_instruction="Include at least one EVIDENCE line per source you "
                                                  'rely on, exactly as EVIDENCE <filename>: "<copied text>", '
                                                  "each on its own line.")
@@ -130,7 +135,9 @@ def cmd_review(args):
         notices = []
         if not review.ok or review.family == result.steps[0].family:
             notices.append("The reviewer could not run on a different model family.")
-        if not result.reconciled:
+        if result.reconcile_skipped:
+            print("reconcile: skipped (independent reviewer approved and every quote checked out)", file=sys.stderr)
+        elif not result.reconciled:
             notices.append("Coordinator failed; showing the last author answer.")
         for notice in notices:
             print(notice, file=sys.stderr)
@@ -149,6 +156,8 @@ def cmd_review(args):
         if args.out is not None:
             if args.out.suffix.lower() in (".html", ".htm"):
                 steps = [line for s in result.steps for line in (_step_text(s), *_switches(s))]
+                if result.reconcile_skipped:
+                    steps.append("reconcile: skipped (approved, every quote checked out)")
                 report = render(args.question, sources, steps, result.review_verdict,
                                 review.text if review.ok else "No review obtained.", notices, result.final,
                                 rows, LIMITATION, _redactor(cfg))

@@ -46,5 +46,6 @@ def classify(text: str, *, kind: str | None = None, complexity: float | None = N
     return TaskProfile(k,
                        clamp(complexity if complexity is not None else c),
                        clamp(importance if importance is not None else imp),
-                       context_tokens=max(200, int(words * 1.4)),
+                       # logs and code have long "words"; counting only words underestimates them badly
+                       context_tokens=max(200, int(words * 1.4), len(text) // 3),
                        ).normalized()

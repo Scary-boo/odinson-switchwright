@@ -63,6 +63,7 @@ class CollabResult:
     final: str
     steps: list = field(default_factory=list)
     reconciled: bool = False
+    reconcile_skipped: bool = False
     review_verdict: str = ""
     error: str = ""
 
@@ -90,13 +91,13 @@ class Orchestrator:
     def run_agent(self, agent_name: str, instruction: str, *, kind: Optional[str] = None,
                   complexity: Optional[float] = None, importance: Optional[float] = None,
                   exclude_families=(), check: Optional[Callable[[str], bool]] = None,
-                  step: str = "work", chain=(), depth: int = 0) -> tuple:
+                  step: str = "work", chain=(), depth: int = 0, share_notes: bool = True) -> tuple:
         agent = self.reg.get(agent_name)
         k = kind or (agent.kinds[0] if agent.kinds else "general")
         prof = classify(instruction, kind=k,
                         complexity=complexity if complexity is not None else agent.default_complexity,
                         importance=importance if importance is not None else agent.default_importance)
-        shared = self.ctx.summary_text()
+        shared = self.ctx.summary_text() if share_notes else ""
         prompt = (fence("project notes", shared) + "\n\n" if shared else "") + instruction
         if agent.can_request and depth < self.limits.max_help_depth:
             prompt += ("\n\nIf you truly need another specialist's input, reply with a single line "
@@ -191,7 +192,10 @@ class Orchestrator:
     def collaborate(self, goal: str, author: str, reviewer: str, coordinator: Optional[str] = None,
                     kind: str = "general", importance: float = 0.7,
                     on_step: Optional[Callable[[StepRecord], None]] = None,
-                    final_instruction: str = "") -> CollabResult:
+                    final_instruction: str = "", share_notes: bool = True,
+                    accept: Optional[Callable[[str], bool]] = None) -> CollabResult:
+        """share_notes=False leaves project notes out of prompts, for callers whose goal and fenced inputs already
+        carry everything. accept lets an independently APPROVEd proposal that passes it skip reconciliation."""
         tid = uuid.uuid4().hex[:8]
         with self._lock:                                   # budget and dedupe memory are per collaboration
             self._help_count, self._answered, self._pending = 0, {}, {}
@@ -206,7 +210,8 @@ class Orchestrator:
                 on_step(step)
 
         # 1 proposal
-        r1, s1 = self.run_agent(author, goal, kind=kind, importance=importance, step="proposal")
+        r1, s1 = self.run_agent(author, goal, kind=kind, importance=importance, step="proposal",
+                                share_notes=share_notes)
         record(s1)
         if not r1 or (self.cancel is not None and self.cancel.cancelled):
             self.ctx.upsert_task(tid, goal[:120], author, "failed")
@@ -215,12 +220,14 @@ class Orchestrator:
         review_prompt = (f"Goal:\n{goal}\n\nProposal to review:\n{fence('proposal', s1.text)}\n\nList concrete defects, risks or missing pieces. "
                          "End with a line 'VERDICT: APPROVE' or 'VERDICT: REVISE'.")
         r2, s2 = self.run_agent(reviewer, review_prompt, kind="review", importance=importance, step="review",
-                                exclude_families=(s1.family,) if s1.family else ())
+                                exclude_families=(s1.family,) if s1.family else (),
+                                share_notes=share_notes)
         if not r2:   # no independent family available: fall back to any model, but record it
             if s2.attempts:
                 record(s2)
             self.events.emit("review_not_independent", reason="no other family available")
-            r2, s2 = self.run_agent(reviewer, review_prompt, kind="review", importance=importance, step="review")
+            r2, s2 = self.run_agent(reviewer, review_prompt, kind="review", importance=importance, step="review",
+                                    share_notes=share_notes)
         record(s2)
         vm = VERDICT_RE.findall(s2.text) if r2 else []
         verdict = vm[-1].upper() if vm else ("UNSPECIFIED" if r2 else "NONE")
@@ -229,10 +236,13 @@ class Orchestrator:
         for i in range(self.limits.max_revisions if verdict == "REVISE" else 0):
             r3, s3 = self.run_agent(author, f"{goal}\n\nYour proposal:\n{current}\n\nReviewer feedback:\n{fence('review', s2.text)}\n\n"
                                     "Produce an improved version that addresses every valid point; say which points you reject and why.",
-                                    kind=kind, importance=importance, step=f"revision{i+1}")
+                                    kind=kind, importance=importance, step=f"revision{i+1}", share_notes=share_notes)
             record(s3)
             if r3:
                 current = s3.text
+        independent = bool(r2) and bool(s1.family) and s2.family != s1.family
+        if accept is not None and independent and verdict == "APPROVE" and accept(current):
+            return self._done(tid, goal, author, verdict, steps, current, reconcile_skipped=True)
         # 4 coordinator reconciles (a failed review contributes no text)
         coord = coordinator or author
         review_text = fence("independent review", s2.text) if r2 else "(no review was obtained)"
@@ -240,13 +250,16 @@ class Orchestrator:
                                 "As coordinator, decide: produce the final integrated result, resolving any disagreement. "
                                 "Begin with one line 'DECISION: <what you accepted/rejected and why>'."
                                 + (f" {final_instruction}" if final_instruction else ""),
-                                kind=kind, importance=importance, step="reconcile")
+                                kind=kind, importance=importance, step="reconcile", share_notes=share_notes)
         record(s4)
         final = s4.text if r4 else current
-        self.ctx.upsert_task(tid, goal[:120], coord, "done", result={"verdict": verdict, "models": [s.model for s in steps]})
+        return self._done(tid, goal, coord, verdict, steps, final, reconciled=bool(r4))
+
+    def _done(self, tid, goal, owner, verdict, steps, final, **flags) -> CollabResult:
+        self.ctx.upsert_task(tid, goal[:120], owner, "done", result={"verdict": verdict, "models": [s.model for s in steps]})
         self.events.emit("collab_done", task=tid, verdict=verdict, models=[s.model for s in steps],
                          families=sorted({s.family for s in steps if s.family}))
-        return CollabResult(True, final, steps, reconciled=bool(r4), review_verdict=verdict)
+        return CollabResult(True, final, steps, review_verdict=verdict, **flags)
 
     # -- parallel independent subtasks ------------------------------------
     def fan_out(self, subtasks: list, max_workers: int = 3) -> list:

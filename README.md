@@ -2,7 +2,7 @@
 
 Provider-independent model routing and collaborating specialist agents. Python standard library only; no network calls unless you configure a provider.
 
-**Status: v0.3.0, early MVP / alpha. The API and config format may change.** 126 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
+**Status: v0.3.0, early MVP / alpha. The API and config format may change.** 131 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Tested on Windows 11 with Python 3.11, 3.12 and 3.14 (for 0.1.1; 0.2.0 was run locally on 3.14); `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
 
 Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified-runs): a cross-family collaboration run, a 5-task benchmark and a live failover/cooldown run. They show the machinery works end to end; they do **not** show that one model is better than another.
 
@@ -85,7 +85,7 @@ The request is a plain-text JSON reply, not a provider's native tool API, so a m
 ```text
 odinson-switchwright review "What caused the incident?" --file incident.txt --file config.txt --out report.html
 ```
-Each file in `workspace-text/` needs its own `yes`, and its content then goes to your model provider(s). One model proposes, a second reviews (a different family when one is available) and a coordinator reconciles. Plain code then checks that every quoted line really exists in the approved file. That proves the quote exists, **not** that the conclusion is right. The HTML report highlights each quote in its source. A walk-through with synthetic data is in [demo/](demo/README.md).
+Each file in `workspace-text/` needs its own `yes`, and its content then goes to your model provider(s). One model proposes, a second reviews (a different family when one is available) and a coordinator reconciles. If an independent reviewer approves and every quote already checks out, that last call is skipped. Plain code then checks that every quoted line really exists in the approved file. That proves the quote exists, **not** that the conclusion is right. The HTML report highlights each quote in its source. A walk-through with synthetic data is in [demo/](demo/README.md).
 
 ## Failover example
 `examples/nebius-failover.json` lists a primary provider that is deliberately unreachable (an **injected** failure, port 9 on your own machine) and [Nebius Token Factory](https://docs.tokenfactory.nebius.com/) second.
