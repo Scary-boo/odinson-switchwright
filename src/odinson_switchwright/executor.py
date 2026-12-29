@@ -26,6 +26,7 @@ class CallResult:
     latency: float = 0.0
     tokens_in: Optional[int] = None
     tokens_out: Optional[int] = None
+    truncated: bool = False       # the provider stopped at the output limit
 
 
 class Executor:
@@ -83,7 +84,8 @@ class Executor:
                 self.usage.record_call(self.events.run_id, m.id, m.provider, task.kind, True, res.latency,
                                        res.tokens_in, res.tokens_out)
                 self.events.emit("call_ok", label=label, model=m.id, served=res.served_model,
-                                 latency=round(res.latency, 3), tin=res.tokens_in, tout=res.tokens_out)
+                                 latency=round(res.latency, 3), tin=res.tokens_in, tout=res.tokens_out,
+                                 truncated=res.truncated)
                 attempts.append({"model": m.id, "outcome": "ok"})
                 res.attempts, res.decision = attempts, first_decision
                 return res
@@ -140,5 +142,6 @@ class Executor:
                 attempts.append({"model": m.id, "outcome": e.kind})
                 return None
             return CallResult(True, r.text, m.id, r.served_model or m.model, latency=r.latency or (time.time() - t0),
-                              tokens_in=r.tokens_in, tokens_out=r.tokens_out)
+                              tokens_in=r.tokens_in, tokens_out=r.tokens_out,
+                              truncated=bool(r.meta.get("truncated")))
         return None

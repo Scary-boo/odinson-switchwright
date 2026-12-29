@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "odinson-switchwright"
-version = "0.3.1"
+version = "0.4.0.dev0"
 description = "Provider-independent model routing and collaborating specialist agents (stdlib only)."
 readme = "README.md"
 requires-python = ">=3.10"

@@ -55,6 +55,7 @@ class StepRecord:
     text: str
     ok: bool = True
     attempts: list = field(default_factory=list)
+    truncated: bool = False
 
 
 @dataclass
@@ -117,7 +118,8 @@ class Orchestrator:
             if text is None:
                 return None, StepRecord(step, agent_name, res.model_id, res.served_model, fam, "help failed",
                                         ok=False, attempts=res.attempts)
-        rec = StepRecord(step, agent_name, res.model_id, res.served_model, fam, text, attempts=res.attempts)
+        rec = StepRecord(step, agent_name, res.model_id, res.served_model, fam, text, attempts=res.attempts,
+                         truncated=res.truncated)
         self.events.emit("step", step=step, agent=agent_name, model=res.model_id, served=res.served_model,
                          family=fam, chars=len(text), attempts=res.attempts)
         self.ctx.add_note(agent_name, step, text[:600])

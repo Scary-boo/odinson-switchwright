@@ -28,7 +28,13 @@ def _listed(cfg):
         return {m["id"] for m in data["data"]}
     if kind == "ollama":
         data = _get(cfg.get("base_url", "http://127.0.0.1:11434").rstrip("/") + "/api/tags", {})
-        return {m["name"] for m in data["models"]}
+        names = {m["name"] for m in data["models"]}
+        # Ollama runs "name" as "name:latest".
+        return names | {n[:-len(":latest")] for n in names if n.endswith(":latest")}
+    if kind == "anthropic":
+        headers = {"x-api-key": _key(cfg.get("api_key_env", "ANTHROPIC_API_KEY")), "anthropic-version": "2023-06-01"}
+        data = _get(cfg.get("base_url", "https://api.anthropic.com").rstrip("/") + "/v1/models?limit=1000", headers)
+        return {m["id"] for m in data["data"]}
     return None
 
 

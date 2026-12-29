@@ -49,6 +49,13 @@ class Response:
     meta: dict = field(default_factory=dict)
 
 
+def _answer(text, cut_off) -> tuple:
+    """(text, meta) under one rule for every adapter: no text is a failure, and a cut-off answer is flagged."""
+    if not isinstance(text, str) or not text.strip():
+        raise ProviderError("empty_response", "no answer content" + (" (output limit reached)" if cut_off else ""))
+    return text, ({"truncated": True} if cut_off else {})
+
+
 class _Cancelled(Exception):
     pass
 
@@ -181,13 +188,13 @@ class OpenAICompatProvider(Provider):
                         "temperature": req.temperature}, h, req.timeout)
         try:
             text = d["choices"][0]["message"].get("content")
+            cut_off = d["choices"][0].get("finish_reason") == "length"
         except (AttributeError, KeyError, IndexError, TypeError):
             raise ProviderError("transient", "unexpected response shape")
-        if not isinstance(text, str) or not text.strip():
-            raise ProviderError("empty_response", "no answer content")
+        text, meta = _answer(text, cut_off)
         u = d.get("usage") or {}
         return Response(text, d.get("model", req.model), u.get("prompt_tokens"), u.get("completion_tokens"),
-                        time.time() - t0)
+                        time.time() - t0, meta)
 
 
 class AnthropicProvider(Provider):
@@ -203,12 +210,13 @@ class AnthropicProvider(Provider):
         t0 = time.time()
         d = _http_json(self.base_url + "/v1/messages", body, h, req.timeout)
         try:
-            text = "".join(b.get("text", "") for b in d["content"] if b.get("type") == "text")
+            text = "".join(b.get("text") or "" for b in d["content"] if b.get("type") == "text")
         except (KeyError, TypeError):
             raise ProviderError("transient", "unexpected response shape")
+        text, meta = _answer(text, d.get("stop_reason") == "max_tokens")
         u = d.get("usage") or {}
         return Response(text, d.get("model", req.model), u.get("input_tokens"), u.get("output_tokens"),
-                        time.time() - t0)
+                        time.time() - t0, meta)
 
 
 class OllamaProvider(Provider):
@@ -220,8 +228,9 @@ class OllamaProvider(Provider):
                 "options": {"temperature": req.temperature, "num_ctx": self.num_ctx, "num_predict": req.max_tokens}}
         t0 = time.time()
         d = _http_json(self.base_url + "/api/generate", body, {}, req.timeout)
-        return Response((d.get("response") or "").strip(), d.get("model", req.model),
-                        d.get("prompt_eval_count"), d.get("eval_count"), time.time() - t0)
+        text, meta = _answer(d.get("response"), d.get("done_reason") == "length")
+        return Response(text.strip(), d.get("model", req.model),
+                        d.get("prompt_eval_count"), d.get("eval_count"), time.time() - t0, meta)
 
 
 class CommandProvider(Provider):
@@ -276,6 +285,7 @@ class CommandProvider(Provider):
             if m:
                 meta["stripped"] = m.group(0).strip()[:200]
             out = self.strip.sub("", out)
+        _answer(out, False)
         return Response(out.strip(), req.model, None, None, time.time() - t0, meta)
 
 

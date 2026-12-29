@@ -2,7 +2,7 @@
 
 Provider-independent model routing and collaborating specialist agents. Python standard library only; no network calls unless you configure a provider.
 
-**Status: v0.3.1, early MVP / alpha. The API and config format may change.** 142 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Developed on Windows 11; `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
+**Status: v0.4.0 (unreleased), early MVP / alpha. The API and config format may change.** 160 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Developed on Windows 11; `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
 
 Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified-runs): a cross-family collaboration run, a 5-task benchmark and a live failover/cooldown run. They show the machinery works end to end; they do **not** show that one model is better than another.
 
@@ -111,7 +111,7 @@ Inside `chat`: `/remember <note>`, `/memory`, `/forget <number>`.
 - `chat` sends your notes with every message to whichever model provider answers. `run` and `collab` do not use them.
 - Limits: 50 notes of 500 characters.
 
-Providers: `openai_compat`, `anthropic`, `ollama`, `command` (wrap any CLI), `mock`. API keys are read from environment variables named in the config, never stored.
+Providers: `openai_compat`, `anthropic`, `ollama`, `command` (wrap any CLI), `mock`. All of them report an empty answer as a failure, so the next model is tried, and flag an answer cut off at the output limit. API keys are read from environment variables named in the config, never stored.
 
 ## Benchmark
 `python benchmarks/run_benchmark.py --config my.json --out results.json` runs fixed tasks on every configured model with automatic checks (exact text, regex, JSON keys, or Python unit tests run in an isolated interpreter) and reports pass, latency, tokens (or unknown) and the configured local-resource weight.

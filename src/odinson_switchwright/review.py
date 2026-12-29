@@ -51,7 +51,8 @@ def _step_text(s):
 
 
 def _progress(step):
-    print(_step_text(step), *_switches(step), sep="\n", file=sys.stderr, flush=True)
+    cut = [f"warning: the {step.step} answer was cut off at the output limit"] if step.truncated else []
+    print(_step_text(step), *_switches(step), *cut, sep="\n", file=sys.stderr, flush=True)
 
 
 def _redactor(cfg):
