@@ -2,7 +2,7 @@
 
 Provider-independent model routing and collaborating specialist agents. Python standard library only; no network calls unless you configure a provider.
 
-**Status: v0.4.0 (unreleased), early MVP / alpha. The API and config format may change.** 160 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Developed on Windows 11; `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
+**Status: v0.4.0 (unreleased), early MVP / alpha. The API and config format may change.** 264 automated tests (mock provider; the real file-symlink test is skipped where Windows refuses to create symlinks) cover routing, recovery, collaboration guard rails, cancellation, approvals and security regressions. Mock tests prove logic, not model quality. Developed on Windows 11; `requires-python` is `>=3.10`. CI runs Linux and Windows on Python 3.10-3.14; macOS is untested.
 
 Live evidence (real models, not mock) is in [`docs/verified-runs`](docs/verified-runs): a cross-family collaboration run, a 5-task benchmark and a live failover/cooldown run. They show the machinery works end to end; they do **not** show that one model is better than another.
 

@@ -82,7 +82,7 @@ def cmd_run(args):
     t = classify(args.task, kind=args.kind, complexity=args.complexity, importance=args.importance)
     r = s.executor.call(t, args.task, label="cli")
     print(json.dumps({"ok": r.ok, "model": r.model_id, "served": r.served_model, "attempts": r.attempts,
-                      "text": r.text, "error": r.error}, indent=2))
+                      "text": r.text, "error": r.error, "truncated": r.truncated}, indent=2))
     return 0 if r.ok else 1
 
 
@@ -143,6 +143,8 @@ def cmd_chat(args):
             print(f"memory not used: {e}", file=sys.stderr)
         r = _ask(s, line, prompt, args.allow_read_text)
         _show_takeover(r)
+        if r.truncated:
+            print("warning: this answer was cut off at the output limit", file=sys.stderr)
         if r.ok:
             history.append(f"Assistant: {r.text}")
             print(f"[{r.model_id}] {r.text}")
@@ -155,7 +157,8 @@ def cmd_collab(args):
     s = _load(args)
     r = s.orchestrator.collaborate(args.goal, args.author, args.reviewer, args.coordinator, kind=args.kind)
     print(json.dumps({"ok": r.ok, "verdict": r.review_verdict, "models": r.models_used(), "families": r.families_used(),
-                      "steps": [{"step": x.step, "agent": x.agent, "model": x.model, "family": x.family} for x in r.steps],
+                      "steps": [{"step": x.step, "agent": x.agent, "model": x.model, "family": x.family,
+                                 "truncated": x.truncated} for x in r.steps],
                       "final": r.final}, indent=2))
     return 0 if r.ok else 1
 

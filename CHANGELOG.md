@@ -4,7 +4,9 @@
 - Fix: an empty answer from Anthropic, Ollama or a command provider counted as success; all providers now report it and the next model is tried.
 - Fix: `check` reported an Ollama model as missing when the config omitted `:latest`.
 - New: `check` lists models for Anthropic providers.
-- New: answers stopped at the output limit are flagged in the event log, and `review` warns about them.
+- New: answers stopped at the output limit are flagged in the event log and in `run` and `collab` output; `chat` and `review` warn about them.
+- Fix: a malformed Anthropic reply or junk token counts from a server crashed the call instead of being handled.
+- Fix: a `command` provider without a valid `command` list now prints one line instead of a traceback.
 - `review` retries once when the code check rejects a quote or finds none, telling the model which lines failed. The retry replaces the answer only if every quote passes, and the rejected quotes stay in the report.
 
 ## 0.3.1

@@ -56,6 +56,12 @@ def _answer(text, cut_off) -> tuple:
     return text, ({"truncated": True} if cut_off else {})
 
 
+def _count(usage, key) -> Optional[int]:
+    """A token count, or None (unknown) when a server sends anything but a non-negative integer."""
+    value = usage.get(key) if isinstance(usage, dict) else None
+    return value if type(value) is int and value >= 0 else None
+
+
 class _Cancelled(Exception):
     pass
 
@@ -192,8 +198,8 @@ class OpenAICompatProvider(Provider):
         except (AttributeError, KeyError, IndexError, TypeError):
             raise ProviderError("transient", "unexpected response shape")
         text, meta = _answer(text, cut_off)
-        u = d.get("usage") or {}
-        return Response(text, d.get("model", req.model), u.get("prompt_tokens"), u.get("completion_tokens"),
+        u = d.get("usage")
+        return Response(text, d.get("model", req.model), _count(u, "prompt_tokens"), _count(u, "completion_tokens"),
                         time.time() - t0, meta)
 
 
@@ -211,11 +217,11 @@ class AnthropicProvider(Provider):
         d = _http_json(self.base_url + "/v1/messages", body, h, req.timeout)
         try:
             text = "".join(b.get("text") or "" for b in d["content"] if b.get("type") == "text")
-        except (KeyError, TypeError):
+        except (AttributeError, KeyError, TypeError):
             raise ProviderError("transient", "unexpected response shape")
         text, meta = _answer(text, d.get("stop_reason") == "max_tokens")
-        u = d.get("usage") or {}
-        return Response(text, d.get("model", req.model), u.get("input_tokens"), u.get("output_tokens"),
+        u = d.get("usage")
+        return Response(text, d.get("model", req.model), _count(u, "input_tokens"), _count(u, "output_tokens"),
                         time.time() - t0, meta)
 
 
@@ -230,7 +236,7 @@ class OllamaProvider(Provider):
         d = _http_json(self.base_url + "/api/generate", body, {}, req.timeout)
         text, meta = _answer(d.get("response"), d.get("done_reason") == "length")
         return Response(text.strip(), d.get("model", req.model),
-                        d.get("prompt_eval_count"), d.get("eval_count"), time.time() - t0, meta)
+                        _count(d, "prompt_eval_count"), _count(d, "eval_count"), time.time() - t0, meta)
 
 
 class CommandProvider(Provider):
@@ -330,6 +336,9 @@ def build_provider(name: str, cfg: dict) -> Provider:
     if t == "ollama":
         return OllamaProvider(name, cfg.get("base_url", "http://127.0.0.1:11434"), cfg.get("num_ctx", 8192))
     if t == "command":
+        argv = cfg.get("command")
+        if not (isinstance(argv, list) and argv and all(isinstance(a, str) for a in argv)):
+            raise ValueError(f'provider {name}: "command" must be a list of text values')
         return CommandProvider(name, cfg["command"], cfg.get("stdin", False), cfg.get("strip_regex"), cfg.get("cwd"),
                                cfg.get("keep_env", ()))
     if t == "mock":
