@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+- Fix: `review` failed after `init` with `unknown agent` once you had already approved the files; built-in agents are now used when a config names none.
+- Fix: config mistakes and unknown agent names print one line instead of a traceback.
+- Fix: redirected output on Windows no longer crashes on characters such as arrows.
+
 ## 0.3.0
 - `review` uses fewer tokens: notes are no longer sent twice, and an independently approved answer whose quotes all check out skips the third call.
 - Fix: prompt size was estimated from word count only, so logs and code could be routed to a model with too little context.

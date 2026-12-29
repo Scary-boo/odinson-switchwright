@@ -9,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from . import __version__
+from .agents import UnknownAgent
 from .approvals import console_ask
 from .classify import classify
 from .config import build_system, load_config
@@ -198,11 +199,19 @@ def main(argv=None) -> int:
     p = sub.add_parser("read-text", help="approve and preview one local workspace text file")
     p.add_argument("filename")
     p.set_defaults(fn=cmd_read_text)
+    # A redirected Windows stream uses a legacy code page; print an escape instead of crashing.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     args = ap.parse_args(argv)
     if args.cmd not in ("init", "read-text") and not os.path.isfile(args.config):
         print(f"No config at {args.config}. Run: odinson-switchwright init", file=sys.stderr)
         return 1 if args.cmd == "review" else 2
-    return args.fn(args) or 0
+    try:
+        return args.fn(args) or 0
+    except (ValueError, OSError, UnknownAgent) as exc:
+        print(f"{args.cmd}: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

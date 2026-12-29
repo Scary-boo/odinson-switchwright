@@ -23,6 +23,11 @@ class Agent:
         return kind in self.kinds or "general" in self.kinds
 
 
+class UnknownAgent(KeyError):
+    def __str__(self):
+        return self.args[0]
+
+
 class AgentRegistry:
     def __init__(self):
         self._a: dict = {}
@@ -37,7 +42,7 @@ class AgentRegistry:
         try:
             return self._a[name]
         except KeyError:
-            raise KeyError(f"unknown agent {name!r}; known: {sorted(self._a)}")
+            raise UnknownAgent(f"unknown agent {name!r}; known: {sorted(self._a)}")
 
     def names(self) -> list:
         return sorted(self._a)
