@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0
 - Fix: an empty answer from Anthropic, Ollama or a command provider counted as success; all providers now report it and the next model is tried.
 - Fix: `check` reported an Ollama model as missing when the config omitted `:latest`.
 - New: `check` lists models for Anthropic providers.
