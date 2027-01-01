@@ -43,7 +43,7 @@ def server():
     srv = HTTPServer(("127.0.0.1", 0), Handler)
     srv.status, srv.body, srv.headers, srv.delay, srv.hits = 200, b"{}", {}, 0, []
     srv.url = f"http://127.0.0.1:{srv.server_port}"
-    thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+    thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
     thread.start()
     yield srv
     srv.shutdown()
@@ -113,7 +113,8 @@ def test_nothing_listening(kind):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    assert fails(kind, f"http://127.0.0.1:{port}", timeout=5).kind in ("unavailable", "transient")
+        # Keep the port bound (but not listening) so a parallel test cannot claim it.
+        assert fails(kind, f"http://127.0.0.1:{port}", timeout=5).kind in ("unavailable", "transient")
 
 
 @pytest.mark.parametrize("kind, body", [

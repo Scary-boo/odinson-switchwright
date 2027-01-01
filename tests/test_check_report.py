@@ -26,7 +26,7 @@ def test_check_lists_models_without_completions(tmp_path, monkeypatch, capsys):
             pass
 
     server = HTTPServer(("127.0.0.1", 0), Fake)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
     cfg = {"project": "p", "providers": {"a": {"type": "openai_compat", "api_key_env": "K",
                                                "base_url": f"http://127.0.0.1:{server.server_port}/v1"}},
            "models": [{"id": "x", "provider": "a", "model": "here"}, {"id": "y", "provider": "a", "model": "gone"}]}
