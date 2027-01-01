@@ -113,7 +113,8 @@ def test_nothing_listening(kind):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    assert fails(kind, f"http://127.0.0.1:{port}", timeout=5).kind in ("unavailable", "transient")
+        # Keep the port bound (but not listening) so a parallel test cannot claim it.
+        assert fails(kind, f"http://127.0.0.1:{port}", timeout=5).kind in ("unavailable", "transient")
 
 
 @pytest.mark.parametrize("kind, body", [
